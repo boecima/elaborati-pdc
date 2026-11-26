@@ -7,7 +7,7 @@ const PDC = (() => {
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sale, iterations: 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   }
   async function decifra(url, avanzamento) {
-    const r = await fetch(url);
+    const r = await fetch(url, url.endsWith('indice.bin') ? { cache: 'no-store' } : undefined);
     if (!r.ok) throw new Error('File non trovato: ' + url);
     let buf;
     const tot = +r.headers.get('content-length') || 0;
