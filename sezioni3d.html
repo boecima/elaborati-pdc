@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D - taglio e sezioni</title>
-<link rel="stylesheet" href="stile.css?v=825c1eb1">
+<link rel="stylesheet" href="stile.css?v=30b190f4">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr 36vh; height: 100dvh; }
@@ -30,6 +30,9 @@
   #lettura { position: absolute; left: 10px; bottom: 6px; font-size: 12.5px; background: rgba(255,255,255,.9); padding: 2px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; pointer-events: none; }
   #stato { position: absolute; inset: 0; display: grid; place-items: center; background: #e9eef2; font-size: 15px; color: var(--tenue); z-index: 5; }
   #aiuto { font-size: 12px; color: var(--tenue); margin: 0; }
+  #misure { font-size: 12.5px; font-variant-numeric: tabular-nums; display: grid; gap: 3px; }
+  #misure div { background: #fff7d6; border-radius: 4px; padding: 3px 6px; }
+  #misure .agg { color: #0050b0; }
   @media (max-width: 760px) {
     #app { grid-template-rows: auto 1fr 40vh; }
     #pannello { width: auto; right: 10px; max-height: 62%; }
@@ -45,6 +48,7 @@
     <h1>Modello 3D &middot; piano di taglio e sezione</h1>
     <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
     <span class="sp"></span>
+    <button id="foto" title="Salva un'immagine PNG della vista 3D, con le misure">Istantanea</button>
     <a class="btn" href="index.html">Elenco dei file</a>
     <button id="esci">Esci</button>
   </header>
@@ -60,13 +64,17 @@
       <div class="riga" id="preset"></div>
       <h2>Sezione libera</h2>
       <div class="riga"><button id="dueclic">Traccia con due clic sul modello</button></div>
+      <h2>Misure</h2>
+      <div class="riga"><button id="misura">Misura con due clic</button><button id="cancmis">Cancella misure</button></div>
+      <div id="misure"></div>
       <h2>Vista</h2>
       <label class="chk"><input id="taglia" type="checkbox" checked> Taglia il modello</label>
+      <label class="chk"><input id="aper" type="checkbox" checked> Finestre e portoni <small style="color:var(--tenue)">(blu rilevati, arancio presunti)</small></label>
       <label class="chk"><input id="veg" type="checkbox" checked> Vegetazione</label>
       <label class="chk"><input id="orto" type="checkbox" checked> Ortofoto sulle superfici</label>
       <label class="chk"><input id="sigle" type="checkbox" checked> Sigle degli edifici</label>
       <div class="riga"><button id="alto">Dall'alto</button><button id="fronte">Di fronte al taglio</button></div>
-      <p id="aiuto">Trascina per ruotare, rotella per lo zoom, tasto destro per spostare. Quote relative al caposaldo CS = 0,00. Interni non rilevati; sotto edifici e alberi il terreno e' interpolato.</p>
+      <p id="aiuto">Trascina per ruotare, rotella per lo zoom, tasto destro per spostare. Misure: due clic sul modello; vicino agli spigoli dei muri e delle aperture il punto si aggancia. Quote relative al caposaldo CS = 0,00. Interni non rilevati; sotto edifici e alberi il terreno e' interpolato.</p>
     </div>
   </div>
   <div id="sezione">
@@ -77,7 +85,7 @@
     <div id="lettura"></div>
   </div>
 </div>
-<script src="base.js?v=825c1eb1"></script>
+<script src="base.js?v=30b190f4"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -129,6 +137,7 @@ async function avvia() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(ind); g.computeVertexNormals();
     var mTerr = new THREE.MeshLambertMaterial({ map: tex, clippingPlanes: tagli, side: THREE.DoubleSide }); var terreno = new THREE.Mesh(g, mTerr); scene.add(terreno); }
   // edifici: copertura per celle, pareti sui bordi
+  const conAnelli = new Set(M.corpi.filter(c => c.anelli && c.anelli.length).map(c => c.id));
   { const isB = (i, j) => i >= 0 && j >= 0 && i < nr && j < nc && !isNaN(bz[i * nc + j]);
     const ang = (i, j) => { let s = 0, c = 0; for (const [a, b] of [[i - 1, j - 1], [i - 1, j], [i, j - 1], [i, j]]) if (isB(a, b)) { s += bz[a * nc + b]; c++; } return s / c; };       // angolo in alto a sinistra della cella (i,j)
     const tAng = (i, j) => { let s = 0, c = 0; for (const [a, b] of [[i - 1, j - 1], [i - 1, j], [i, j - 1], [i, j]]) if (a >= 0 && b >= 0 && a < nr && b < nc && !isNaN(tz[a * nc + b])) { s += tz[a * nc + b]; c++; } return c ? s / c : 0; };
@@ -139,6 +148,8 @@ async function avvia() {
       rp.push(x0, h00, zA, x0, h10, zB, x1, h01, zA, x1, h01, zA, x0, h10, zB, x1, h11, zB);
       const ua = j / nc, ub = (j + 1) / nc, va = 1 - i / nr, vb = 1 - (i + 1) / nr; ru.push(ua, va, ua, vb, ub, va, ub, va, ua, vb, ub, vb);
       const muro = (xa, za, ha, ta, xb, zb, hb, tb) => wp.push(xa, ha, za, xa, ta, za, xb, hb, zb, xb, hb, zb, xa, ta, za, xb, tb, zb);
+      let cid = 0; for (let a = 0; a < K && !cid; a++) for (let b = 0; b < K && !cid; b++) cid = CID[(i * K + a) * nu + j * K + b];
+      if (conAnelli.has(cid)) continue;                                                     // muri veri dalle sagome (sotto)
       if (!isB(i - 1, j)) muro(x0, zA, h00, tAng(i, j), x1, zA, h01, tAng(i, j + 1));
       if (!isB(i + 1, j)) muro(x1, zB, h11, tAng(i + 1, j + 1), x0, zB, h10, tAng(i + 1, j));
       if (!isB(i, j - 1)) muro(x0, zB, h10, tAng(i + 1, j), x0, zA, h00, tAng(i, j));
@@ -148,6 +159,36 @@ async function avvia() {
     var mTetto = new THREE.MeshLambertMaterial({ map: tex, clippingPlanes: tagli, side: THREE.DoubleSide }); var tetti = new THREE.Mesh(gr, mTetto); scene.add(tetti);
     const gw = new THREE.BufferGeometry(); gw.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); gw.computeVertexNormals();
     var pareti = new THREE.Mesh(gw, new THREE.MeshLambertMaterial({ color: 0xd8d0c0, clippingPlanes: tagli, side: THREE.DoubleSide })); scene.add(pareti); }
+  // muri al filo esterno (sagome ridisegnate), dal terreno alla copertura; punti di aggancio per le misure
+  const fine0 = (u, v) => { const j = Math.floor((u - u0) / S), i = Math.floor((v1 - v) / S); return (i < 0 || j < 0 || i >= nv || j >= nu) ? -1 : i * nu + j; };
+  const quotaT0 = (u, v) => { const k = fine0(u, v); return k >= 0 && T[k] ? q(T[k]) : NaN; };
+  const quotaR = (u, v, nx, ny) => { let m = -1e9; for (const o of [-0.6, -0.35, 0.35, 0.6]) for (const t of [-0.25, 0, 0.25]) { const k = fine0(u + nx * o - ny * t, v + ny * o + nx * t); if (k >= 0 && RZ[k]) m = Math.max(m, q(RZ[k])); } return m; };
+  const aggancio = [];
+  { const wp = [];
+    for (const c of M.corpi) for (const r of (c.anelli || [])) for (let e = 0; e < r.length; e++) {
+      const a = r[e], b = r[(e + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
+      const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, n = Math.max(1, Math.ceil(L / 0.5)); let prev = null;
+      for (let k = 0; k <= n; k++) { const u = a[0] + tx * L * k / n, v = a[1] + ty * L * k / n;
+        let zb = quotaT0(u, v); if (isNaN(zb)) zb = c.terreno; zb -= 0.3; let zt = quotaR(u, v, ty, -tx); if (zt < zb + 2) zt = c.gronda;
+        const P_ = W3(u, v, 0), cur = [P_.x, P_.z, zb, zt];
+        if (prev) wp.push(prev[0], prev[3], prev[1], prev[0], prev[2], prev[1], cur[0], cur[3], cur[1], cur[0], cur[3], cur[1], prev[0], prev[2], prev[1], cur[0], cur[2], cur[1]);
+        if (k === 0) aggancio.push(new THREE.Vector3(P_.x, zb + 0.3, P_.z), new THREE.Vector3(P_.x, zt, P_.z));
+        prev = cur; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); g.computeVertexNormals();
+    var muriP = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xd8d0c0, clippingPlanes: tagli, side: THREE.DoubleSide })); scene.add(muriP); }
+  // finestre e portoni (tavole SF12-SF14): blu = rilevati, arancione = presunti
+  const gAp = new THREE.Group(); scene.add(gAp);
+  { const pos = [], col = [], lin = [], AP = M.aperture || [];
+    const COL = [[0.16, 0.25, 0.40], [0.16, 0.25, 0.40], [0.36, 0.24, 0.14], [0.36, 0.24, 0.14], [0.62, 0.55, 0.50], [0.10, 0.10, 0.12]];
+    for (const [ua, va, ub, vb, z0, z1, nx, ny, pres, cl] of AP) {
+      const A = W3(ua + nx * 0.06, va + ny * 0.06, 0), B = W3(ub + nx * 0.06, vb + ny * 0.06, 0), c = pres ? [1.0, 0.55, 0.0] : COL[cl] || COL[0];
+      pos.push(A.x, z0, A.z, B.x, z0, B.z, A.x, z1, A.z, A.x, z1, A.z, B.x, z0, B.z, B.x, z1, B.z); for (let k = 0; k < 6; k++) col.push(...c.map(x => x * x));          // colori sRGB -> lineari
+      lin.push(A.x, z0, A.z, B.x, z0, B.z, B.x, z0, B.z, B.x, z1, B.z, B.x, z1, B.z, A.x, z1, A.z, A.x, z1, A.z, A.x, z0, A.z);
+      for (const [x, y, z] of [[A.x, z0, A.z], [B.x, z0, B.z], [A.x, z1, A.z], [B.x, z1, B.z]]) aggancio.push(new THREE.Vector3(x, y, z)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    var mAp = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: tagli, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); gAp.add(mAp);
+    const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.Float32BufferAttribute(lin, 3));
+    var lAp = new THREE.LineSegments(gl, new THREE.LineBasicMaterial({ color: 0xffffff, clippingPlanes: tagli, transparent: true, opacity: 0.8 })); gAp.add(lAp); }
   // vegetazione: nuvola di punti alla sommita' delle chiome
   { const pos = [], col = [];
     for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const o = i * nc + j; if (isNaN(vz[o]) || isNaN(tz[o])) continue; const h = vz[o] - tz[o], f = Math.min(1, h / 18);
@@ -260,7 +301,7 @@ async function avvia() {
   function daPunti(a, b) { let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; ang = ((ang % 180) + 180) % 180; stS.rot = ang; const r = ang * Math.PI / 180; stS.pos = -(a[0] - uc) * Math.sin(r) + (a[1] - vc) * Math.cos(r); calcola(); }
   function segnaPreset(k) { for (const b of $('preset').children) b.classList.toggle('attivo', b.dataset.k === k); }
   for (const k of Object.keys(M.assi)) { const b = document.createElement('button'); b.textContent = k + '-' + k; b.dataset.k = k; b.onclick = () => { daPunti(M.assi[k][0], M.assi[k][1]); segnaPreset(k); }; $('preset').appendChild(b); }
-  for (const [id, fn] of [['taglia', v => { for (const m of [mTerr, mTetto, pareti.material, verde.material]) { m.clippingPlanes = v ? tagli : []; m.needsUpdate = true; } }], ['veg', v => { verde.visible = v; disegna2d(); }],
+  for (const [id, fn] of [['aper', v => { gAp.visible = v; }], ['taglia', v => { for (const m of [mTerr, mTetto, pareti.material, verde.material, muriP.material, mAp.material, lAp.material]) { m.clippingPlanes = v ? tagli : []; m.needsUpdate = true; } }], ['veg', v => { verde.visible = v; disegna2d(); }],
     ['orto', v => { mTerr.map = v ? tex : null; mTetto.map = v ? tex : null; mTerr.color.set(v ? 0xffffff : 0xd9d6cf); mTetto.color.set(v ? 0xffffff : 0xb9836f); mTerr.needsUpdate = mTetto.needsUpdate = true; }], ['sigle', v => { gSigle.visible = v; }]]) $(id).onchange = e => fn(e.target.checked);
   $('alto').onclick = () => { ctl.target.set(0, 5, 0); cam.position.set(0, 430, 0.01); };
   $('fronte').onclick = () => { const v = stS.dati.P.filter(p => p); if (!v.length) return; const m = v[v.length >> 1], c = W3(m.u, m.v, 10), nrm = piano.normal.clone().multiplyScalar(-1); ctl.target.copy(c); cam.position.copy(c).addScaledVector(nrm, Math.max(120, stS.dati.L * 0.9)).setY(c.y + 35); };
@@ -268,11 +309,40 @@ async function avvia() {
   $('chiudi').onclick = () => $('pannello').classList.toggle('chiuso');
   // due clic
   let clic = null; const ray = new THREE.Raycaster(), tmp = [];
-  $('dueclic').onclick = e => { clic = clic ? null : []; e.target.classList.toggle('attivo', !!clic); e.target.textContent = clic ? 'Clicca il primo punto...' : 'Traccia con due clic sul modello'; };
+  $('dueclic').onclick = e => { clic = clic ? null : []; if (clic && mis) $('misura').click(); e.target.classList.toggle('attivo', !!clic); e.target.textContent = clic ? 'Clicca il primo punto...' : 'Traccia con due clic sul modello'; };
   let giu = null; renderer.domElement.addEventListener('pointerdown', e => { giu = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', e => { if (!clic || !giu || Math.hypot(e.clientX - giu[0], e.clientY - giu[1]) > 5) return; const r = renderer.domElement.getBoundingClientRect();
-    const sv = [...tagli]; piano.constant += 1e6; ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); const h = ray.intersectObjects([terreno, tetti, pareti]); piano.constant -= 1e6; if (!h.length) return;
-    clic.push([h[0].point.x + uc, -h[0].point.z + vc]); const b = $('dueclic');
+  function punta(e) {                         // punto del modello sotto il mouse (esclusa la parte tagliata)
+    const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+    const ogg = [terreno, tetti, pareti, muriP]; if (gAp.visible) ogg.push(mAp);
+    const taglio = $('taglia').checked; return ray.intersectObjects(ogg).find(h => !taglio || piano.distanceToPoint(h.point) >= -0.01) || null; }
+  // ---------- misure ----------
+  let mis = null; const gMis = new THREE.Group(); scene.add(gMis); const elenco = [];
+  const etichetta = (testo, p) => { const cv = document.createElement('canvas'), x = cv.getContext('2d'); x.font = 'bold 30px system-ui,sans-serif'; const w = Math.ceil(x.measureText(testo).width) + 24; cv.width = w; cv.height = 46;
+    x.fillStyle = 'rgba(29,29,27,.88)'; x.beginPath(); x.roundRect(0, 0, w, 46, 10); x.fill(); x.fillStyle = '#ffd400'; x.font = 'bold 30px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText(testo, 12, 24);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, sizeAttenuation: false })); sp.scale.set(w / 46 * 0.035, 0.035, 1); sp.position.copy(p); sp.renderOrder = 12; return sp; };
+  const pallino = p => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd400, depthTest: false })); m.position.copy(p); m.renderOrder = 11; return m; };
+  function aggancia(p) { let best = null, dm = 0.35; for (const a of aggancio) { const d = a.distanceTo(p); if (d < dm) { dm = d; best = a; } } return best ? [best.clone(), true] : [p.clone(), false]; }
+  function aggiornaMisure() { $('misure').innerHTML = elenco.map((m, i) => `<div><b>${i + 1})</b> ${fmt(m.d)} m &nbsp;<span style="color:var(--tenue)">orizz. ${fmt(m.dh)} · disl. ${fq(m.dz)}</span><br><span style="color:var(--tenue)">quote ${fq(m.za)} → ${fq(m.zb)}</span>${m.agg ? ' <span class="agg">agganciato</span>' : ''}</div>`).join(''); }
+  $('misura').onclick = e => { mis = mis ? null : []; if (mis && clic) $('dueclic').click(); e.target.classList.toggle('attivo', !!mis); e.target.textContent = mis ? 'Clicca il primo punto...' : 'Misura con due clic'; };
+  $('cancmis').onclick = () => { gMis.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); gMis.clear(); elenco.length = 0; aggiornaMisure(); };
+  function clicMisura(e) { const h = punta(e); if (!h) return; const [p, agg] = aggancia(h.point); mis.push({ p, agg }); gMis.add(pallino(p)); const b = $('misura');
+    if (mis.length === 1) { b.textContent = 'Clicca il secondo punto...'; return; }
+    const [A, B] = mis; mis = []; b.textContent = 'Clicca il primo punto...';
+    const d = A.p.distanceTo(B.p), dh = Math.hypot(A.p.x - B.p.x, A.p.z - B.p.z), dz = B.p.y - A.p.y;
+    const gl = new THREE.BufferGeometry().setFromPoints([A.p, B.p]), l = new THREE.Line(gl, new THREE.LineBasicMaterial({ color: 0xffd400, depthTest: false })); l.renderOrder = 11; gMis.add(l);
+    const n = elenco.length + 1; gMis.add(etichetta(`${n}) ${fmt(d)} m`, A.p.clone().lerp(B.p, 0.5)));
+    elenco.push({ d, dh, dz, za: A.p.y, zb: B.p.y, agg: A.agg || B.agg }); aggiornaMisure(); }
+  // ---------- istantanea ----------
+  $('foto').onclick = () => { renderer.render(scene, cam); const src = renderer.domElement, w = src.width, h = src.height, fb = Math.round(34 * w / src.clientWidth);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h + fb; const x = cv.getContext('2d'); x.drawImage(src, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, h, w, fb);
+    const k = w / src.clientWidth, ora = new Date(); x.fillStyle = '#1d1d1b'; x.font = `bold ${13 * k}px system-ui,sans-serif`; x.textBaseline = 'middle';
+    x.fillText(`${M.comune} - stato di fatto da rilievo APR - vista 3D`, 10 * k, h + fb / 2); x.font = `${12 * k}px system-ui,sans-serif`; x.textAlign = 'right'; x.fillStyle = '#44423d';
+    x.fillText(`quote relative al caposaldo CS = 0,00 · ${elenco.length ? elenco.length + ' misure · ' : ''}${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`, w - 10 * k, h + fb / 2);
+    const z2 = n => String(n).padStart(2, '0'); cv.toBlob(b => PDC.salva(b, `vista3d_${ora.getFullYear()}${z2(ora.getMonth() + 1)}${z2(ora.getDate())}_${z2(ora.getHours())}${z2(ora.getMinutes())}.png`), 'image/png'); };
+  renderer.domElement.addEventListener('pointerup', e => { if ((!clic && !mis) || !giu || Math.hypot(e.clientX - giu[0], e.clientY - giu[1]) > 5) return;
+    if (mis) { clicMisura(e); return; }
+    const hh = punta(e); if (!hh) return;
+    clic.push([hh.point.x + uc, -hh.point.z + vc]); const b = $('dueclic');
     if (clic.length === 1) b.textContent = 'Clicca il secondo punto...'; else { const [a, c] = clic; clic = null; b.classList.remove('attivo'); b.textContent = 'Traccia con due clic sul modello'; if (Math.hypot(c[0] - a[0], c[1] - a[1]) > 1) { segnaPreset(null); daPunti(a, c); } } });
   // esportazioni
   const nomeFile = est => `sezione_az${stS.estremi.az.toFixed(0)}_${fmt(stS.pos, 1).replace(',', '_')}.${est}`;
@@ -287,7 +357,7 @@ async function avvia() {
   new ResizeObserver(misura).observe(vista); new ResizeObserver(() => disegna2d()).observe($('sezione'));
   daPunti(M.assi.A[0], M.assi.A[1]); segnaPreset('A'); misura(); stato.remove();
   if (matchMedia('(max-width: 760px)').matches) $('pannello').classList.add('chiuso');
-  window.__pdc = { stS, calcola, scene, cam };
+  window.__pdc = { stS, calcola, scene, cam, ctl, elenco };
   (function giro() { requestAnimationFrame(giro); ctl.update(); renderer.render(scene, cam); })();
 }
 </script>
