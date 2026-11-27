@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D - taglio e sezioni</title>
-<link rel="stylesheet" href="stile.css?v=1bf2704d">
+<link rel="stylesheet" href="stile.css?v=152c1329">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr 36vh; height: 100dvh; }
@@ -85,7 +85,7 @@
     <div id="lettura"></div>
   </div>
 </div>
-<script src="base.js?v=1bf2704d"></script>
+<script src="base.js?v=152c1329"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -104,7 +104,7 @@ async function avvia() {
   const q = w => w / 100 - M.offset, uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, th = M.theta * Math.PI / 180;
   const EN = (u, v) => [M.E0 + u * Math.cos(th) - v * Math.sin(th), M.N0 + u * Math.sin(th) + v * Math.cos(th)];
   const W3 = (u, v, z) => new THREE.Vector3(u - uc, z, -(v - vc));
-  const nomi = Object.fromEntries(M.corpi.map(c => [c.id, c.nome]));
+  const nomi = Object.fromEntries(M.corpi.map(c => [c.id, c.nome])); nomi[255] = 'Gradinata';
   $('titolo').textContent = M.comune + ' - stato di fatto da rilievo APR';
 
   // ---------- scena ----------
@@ -176,6 +176,23 @@ async function avvia() {
         prev = cur; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); g.computeVertexNormals();
     var muriP = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xd8d0c0, clippingPlanes: tagli, side: THREE.DoubleSide })); scene.add(muriP); }
+  // gradinata della piazza d'armi (gradoni squadrati; tratto sud fuori dal volo in arancione)
+  const GRD = (M.gradinata || []).slice().sort((a, b) => (b[1] - b[0]) * (b[3] - b[2]) - (a[1] - a[0]) * (a[3] - a[2]));
+  const zGrad = (u, v) => { let z = NaN; for (const [ua, ub, va, vb, a, b] of GRD) if (u >= ua && u <= ub && v >= va && v <= vb) z = a + b * v; return z; };
+  { const pos = [], col = [];
+    for (const [ua, ub, va, vb, a, b, pres] of GRD) {
+      let zb = Infinity; for (const [u, v] of [[ua, va], [ub, va], [ua, vb], [ub, vb], [(ua + ub) / 2, (va + vb) / 2]]) { const t = quotaT0(u, v); if (!isNaN(t)) zb = Math.min(zb, t); } if (!isFinite(zb)) zb = a + b * va - 1; zb -= 0.3;
+      const c = pres ? [1.0, 0.72, 0.45] : [0.86, 0.82, 0.74], z0 = a + b * va, z1 = a + b * vb;
+      const P = (u, v, z) => { const w = W3(u, v, z); return [w.x, w.y, w.z]; };
+      const q = (A, B, C, D, cc) => { pos.push(...A, ...B, ...C, ...A, ...C, ...D); for (let k = 0; k < 6; k++) col.push(...cc.map(x => x * x)); };
+      const sc = c.map(x => x * 0.82);
+      q(P(ua, va, z0), P(ub, va, z0), P(ub, vb, z1), P(ua, vb, z1), c);                      // pedata
+      q(P(ub, va, zb), P(ub, vb, zb), P(ub, vb, z1), P(ub, va, z0), sc);                     // alzata (fronte)
+      q(P(ua, vb, zb), P(ua, va, zb), P(ua, va, z0), P(ua, vb, z1), sc);                     // retro
+      q(P(ua, va, zb), P(ub, va, zb), P(ub, va, z0), P(ua, va, z0), sc); q(P(ub, vb, zb), P(ua, vb, zb), P(ua, vb, z1), P(ub, vb, z1), sc);
+      for (const [u, v, z] of [[ua, va, z0], [ub, va, z0], [ua, vb, z1], [ub, vb, z1]]) aggancio.push(W3(u, v, z)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    var mGrad = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: tagli, side: THREE.DoubleSide })); scene.add(mGrad); }
   // finestre e portoni (tavole SF12-SF14): blu = rilevati, arancione = presunti
   const gAp = new THREE.Group(); scene.add(gAp);
   { const pos = [], col = [], lin = [], AP = M.aperture || [];
@@ -221,7 +238,7 @@ async function avvia() {
     for (const [p, dd, lo, hi] of [[p0[0], d[0], u0, u1], [p0[1], d[1], v0, v1]]) { if (Math.abs(dd) < 1e-9) { if (p < lo || p > hi) { s0 = 1; s1 = 0; } continue; } let a1 = (lo - p) / dd, a2 = (hi - p) / dd; if (a1 > a2) [a1, a2] = [a2, a1]; s0 = Math.max(s0, a1); s1 = Math.min(s1, a2); }
     const pts = []; const ds = 0.25;
     for (let s = s0; s <= s1; s += ds) { const u = p0[0] + d[0] * s, v = p0[1] + d[1] * s, k = fine(u, v); if (k < 0 || !T[k]) { pts.push(null); continue; }
-      pts.push({ u, v, zt: quotaT(u, v), zr: RZ[k] ? q(RZ[k]) : NaN, zv: VZ[k] ? q(VZ[k]) : NaN, id: CID[k], mis: MIS[k] === 1 && !RZ[k] }); }
+      const zg = RZ[k] ? NaN : zGrad(u, v); pts.push({ u, v, zt: quotaT(u, v), zr: RZ[k] ? q(RZ[k]) : zg, zv: VZ[k] && isNaN(zg) ? q(VZ[k]) : NaN, id: isNaN(zg) ? CID[k] : 255, mis: MIS[k] === 1 && !RZ[k] && isNaN(zg) }); }
     let i0 = pts.findIndex(p => p), i1 = pts.length - 1; while (i1 >= 0 && !pts[i1]) i1--;
     const P2 = i0 < 0 ? [] : pts.slice(i0, i1 + 1); P2.forEach((p, i) => { if (p) p.s = i * ds; });
     for (let i = 0; i < P2.length; i++) if (P2[i] && isNaN(P2[i].zt)) P2[i] = null;
@@ -301,7 +318,7 @@ async function avvia() {
   function daPunti(a, b) { let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; ang = ((ang % 180) + 180) % 180; stS.rot = ang; const r = ang * Math.PI / 180; stS.pos = -(a[0] - uc) * Math.sin(r) + (a[1] - vc) * Math.cos(r); calcola(); }
   function segnaPreset(k) { for (const b of $('preset').children) b.classList.toggle('attivo', b.dataset.k === k); }
   for (const k of Object.keys(M.assi)) { const b = document.createElement('button'); b.textContent = k + '-' + k; b.dataset.k = k; b.onclick = () => { daPunti(M.assi[k][0], M.assi[k][1]); segnaPreset(k); }; $('preset').appendChild(b); }
-  for (const [id, fn] of [['aper', v => { gAp.visible = v; }], ['taglia', v => { for (const m of [mTerr, mTetto, pareti.material, verde.material, muriP.material, mAp.material, lAp.material]) { m.clippingPlanes = v ? tagli : []; m.needsUpdate = true; } }], ['veg', v => { verde.visible = v; disegna2d(); }],
+  for (const [id, fn] of [['aper', v => { gAp.visible = v; }], ['taglia', v => { for (const m of [mTerr, mTetto, pareti.material, verde.material, muriP.material, mAp.material, lAp.material, mGrad.material]) { m.clippingPlanes = v ? tagli : []; m.needsUpdate = true; } }], ['veg', v => { verde.visible = v; disegna2d(); }],
     ['orto', v => { mTerr.map = v ? tex : null; mTetto.map = v ? tex : null; mTerr.color.set(v ? 0xffffff : 0xd9d6cf); mTetto.color.set(v ? 0xffffff : 0xb9836f); mTerr.needsUpdate = mTetto.needsUpdate = true; }], ['sigle', v => { gSigle.visible = v; }]]) $(id).onchange = e => fn(e.target.checked);
   $('alto').onclick = () => { ctl.target.set(0, 5, 0); cam.position.set(0, 430, 0.01); };
   $('fronte').onclick = () => { const v = stS.dati.P.filter(p => p); if (!v.length) return; const m = v[v.length >> 1], c = W3(m.u, m.v, 10), nrm = piano.normal.clone().multiplyScalar(-1); ctl.target.copy(c); cam.position.copy(c).addScaledVector(nrm, Math.max(120, stS.dati.L * 0.9)).setY(c.y + 35); };
@@ -313,7 +330,7 @@ async function avvia() {
   let giu = null; renderer.domElement.addEventListener('pointerdown', e => { giu = [e.clientX, e.clientY]; });
   function punta(e) {                         // punto del modello sotto il mouse (esclusa la parte tagliata)
     const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
-    const ogg = [terreno, tetti, pareti, muriP]; if (gAp.visible) ogg.push(mAp);
+    const ogg = [terreno, tetti, pareti, muriP, mGrad]; if (gAp.visible) ogg.push(mAp);
     const taglio = $('taglia').checked; return ray.intersectObjects(ogg).find(h => !taglio || piano.distanceToPoint(h.point) >= -0.01) || null; }
   // ---------- misure ----------
   let mis = null; const gMis = new THREE.Group(); scene.add(gMis); const elenco = [];
