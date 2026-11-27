@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=14159eff">
+<link rel="stylesheet" href="stile.css?v=3719cbb4">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -68,17 +68,19 @@
       <label><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
       <label><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.22"></label>
       <label><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="0.2" max="4" step="0.1" value="0.8"></label>
+      <label><span>Ombre degli oggetti alti pi&ugrave; chiare: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
+      <p id="aiuto" style="margin-top:-4px">L'ombra &egrave; piena (100 %) se l'ostacolo &egrave; alto fino a 0,5 m sopra il punto in ombra; per ostacoli pi&ugrave; alti cala col logaritmo dell'altezza (minimo 10 %). Cos&igrave; le ombre lunghe degli edifici restano visibili ma leggere, e dentro di esse si vedono le ombre piene di gradini, muretti e scarpate. A 0 tutte le ombre sono piene.</p>
       <label><span>Dettaglio delle ombre</span><select id="dett"><option value="1" selected>20 cm (fine)</option><option value="2">40 cm (pi&ugrave; leggero)</option></select></label>
       <label><span>Colore</span><select id="colore"><option value="0" selected>grigio (gesso)</option><option value="2">per quota</option><option value="1">ortofoto (contiene anche gli alberi)</option></select></label>
       <label class="chk"><input id="ombre" type="checkbox" checked> Ombre portate <small id="calcolo" style="color:#b06000"></small></label>
       <label class="chk"><input id="sole" type="checkbox" checked> Mostra la lampada e il semicerchio</label>
       <div class="riga"><button id="alto">Dall'alto</button><button id="prosp">Prospettica</button></div>
-      <p id="aiuto">Superficie a 20 cm <b>senza alberi n&eacute; piante basse</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome e nelle aree verdi il terreno spianato dai cespugli, sugli edifici la copertura ripulita. Le ombre si calcolano una sola volta per 24 direzioni (all'apertura e a ogni cambio del taglio): poi la lampada gira senza ricalcoli. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+      <p id="aiuto">Superficie a 20 cm <b>senza alberi n&eacute; piante basse</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome e nelle aree verdi il terreno spianato dai cespugli, sugli edifici la copertura ripulita. Le ombre si calcolano una sola volta per 24 direzioni (all'apertura e quando cambiano taglio, altezza della luce, esagerazione, bordo o schiarimento): poi la lampada gira senza ricalcoli. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
     </div>
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=14159eff"></script>
+<script src="base.js?v=3719cbb4"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -168,10 +170,8 @@ async function avvia() {
         vec3 N = normalize(vec3(-hx, -hy, 1.)), L = vec3(sunH * cosE, sinE);
         float lam = max(dot(N, L), 0.);
         float sh = 1.;
-        if (ombre > .5 && lam > 0.) {      // orizzonte gia' calcolato nella direzione della lampada (interpolato fra le due direzioni vicine)
-          vec2 t2 = tc(vP); float a = mix(dot(texture(hA, t2), mA), dot(texture(hB, t2), mB), wAB) * 1.5707963;
-          float hz = atan(ex * tan(min(a, 1.5)));
-          sh = smoothstep(hz - mor, hz + mor, elev);
+        if (ombre > .5 && lam > 0.) {      // luce gia' calcolata nella direzione della lampada (interpolata fra le due direzioni vicine)
+          vec2 t2 = tc(vP); sh = mix(dot(texture(hA, t2), mA), dot(texture(hB, t2), mB), wAB);
         }
         vec3 alb = vec3(.86);
         if (colore > 1.5) alb = rampa((hv.r - zLo) / (zHi - zLo));
@@ -191,24 +191,30 @@ async function avvia() {
   // Si calcola a pezzi (strisce) solo all'apertura e quando cambia il taglio; durante la rotazione della lampada costa una lettura per pixel.
   const ND = 24, NT = ND / 4, qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const matO = new THREE.ShaderMaterial({
-    uniforms: { tH: U.tH, dim: U.dim, S: U.S, U0: U.U0, V0: U.V0, U1: U.U1, V1: U.V1, uc: U.uc, vc: U.vc, ex: { value: 1 }, zTopC: { value: 30 }, dU: { value: new THREE.Vector4() }, dV: { value: new THREE.Vector4() }, passoC: { value: S } },
+    uniforms: { tH: U.tH, dim: U.dim, S: U.S, U0: U.U0, V0: U.V0, U1: U.U1, V1: U.V1, uc: U.uc, vc: U.vc, ex: { value: 1 }, zTopC: { value: 30 }, dU: { value: new THREE.Vector4() }, dV: { value: new THREE.Vector4() }, passoC: { value: S },
+      exC: { value: 1 }, elevC: { value: .3 }, morC: { value: .014 }, attC: { value: .15 } },
     vertexShader: 'varying vec2 vT; void main() { vT = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: comune + /* glsl */`
-      uniform float zTopC, passoC; uniform vec4 dU, dV; varying vec2 vT;
-      float orizz(vec2 p, float h0, vec2 d) {
-        float best = 0., t = passoC * .7;
-        for (int i = 0; i < 400; i++) {
-          if ((zTopC - h0) <= best * t) break;           // piu' in la' niente puo' superare l'angolo trovato
+      uniform float zTopC, passoC, exC, elevC, morC, attC; uniform vec4 dU, dV; varying vec2 vT;
+      // intensita' dell'ombra secondo l'altezza dell'ostacolo sopra il punto: 100 % fino a 0,5 m, poi cala col logaritmo
+      float peso(float dh) { return clamp(1. - attC * log2(max(dh, .5) / .5), .1, 1.); }
+      // luce che arriva (1 = piena, 0 = ombra piena): l'ostacolo che fa l'ombra piu' scura decide
+      float luce(vec2 p, float h0, vec2 d) {
+        float s = 0., t = passoC * .7, tL = tan(max(elevC - morC, .001));
+        for (int i = 0; i < 600; i++) {
+          if (exC * (zTopC - h0) <= tL * t || s > .999) break;   // piu' in la' nessun ostacolo arriva sopra la linea della lampada
           vec2 r = p + d * t;
           if (r.x < U0 || r.x > U1 || r.y < V0 || r.y > V1) break;
-          best = max(best, (texture(tH, tc(r)).r - h0) / t);
+          float dh = texture(tH, tc(r)).r - h0;
+          if (dh > 0.) { float a = atan(exC * dh / t); s = max(s, peso(dh) * (1. - smoothstep(a - morC, a + morC, elevC))); }
           t += passoC * (.5 + .03 * t);
         }
-        return atan(best) / 1.5707963;
+        return 1. - s;
       }
+      #define orizz luce
       void main() {
         vec2 p = vec2(U0 + vT.x * (U1 - U0), V1 - vT.y * (V1 - V0));
-        vec4 hv = texture(tH, tc(p)); if (hv.g < .5) { gl_FragColor = vec4(0.); return; }
+        vec4 hv = texture(tH, tc(p)); if (hv.g < .5) { gl_FragColor = vec4(1.); return; }
         gl_FragColor = vec4(orizz(p, hv.r, vec2(dU.x, dV.x)), orizz(p, hv.r, vec2(dU.y, dV.y)), orizz(p, hv.r, vec2(dU.z, dV.z)), orizz(p, hv.r, vec2(dU.w, dV.w)));
       }`
   });
@@ -219,10 +225,11 @@ async function avvia() {
     if (!RT.length || RT[0].width !== w) {
       RT.forEach(r => r.dispose());
       RT = Array.from({ length: NT }, () => { const r = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }); r.texture.colorSpace = THREE.NoColorSpace; return r; });
-      const cc = new THREE.Color(); renderer.getClearColor(cc); const ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
+      const cc = new THREE.Color(); renderer.getClearColor(cc); const ca = renderer.getClearAlpha(); renderer.setClearColor(0xffffff, 1);
       RT.forEach(r => { renderer.setRenderTarget(r); renderer.clear(); }); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
     }
-    matO.uniforms.passoC.value = S * k; matO.uniforms.zTopC.value = zTop;
+    const mu = matO.uniforms; mu.passoC.value = S * k; mu.zTopC.value = zTop;
+    mu.exC.value = +$('ex').value; mu.elevC.value = +$('el').value * Math.PI / 180; mu.morC.value = +$('mor').value * Math.PI / 180; mu.attC.value = +$('att').value;
     const H_ = Math.max(8, Math.round(24 * k));                     // righe per striscia
     lavori = []; for (let y = 0; y < h; y += H_) for (let r = 0; r < NT; r++) lavori.push({ r, y, h: Math.min(H_, h - y) });
     // prima le direzioni vicine alla lampada
@@ -312,6 +319,8 @@ async function avvia() {
     $('vel').textContent = fmt(+$('el').value, 1) + '°'; $('vvel').textContent = fmt(+$('vel2').value, 1) + ' s';
     $('vex').textContent = '×' + fmt(+$('ex').value, 1); $('vamb').textContent = fmt(+$('amb').value * 100, 0) + ' %';
     $('vmor').textContent = fmt(+$('mor').value, 1) + '° di penombra';
+    const at = +$('att').value, pc = h => Math.round(100 * Math.min(1, Math.max(.1, 1 - at * Math.log2(Math.max(h, .5) / .5)))) + ' %';
+    $('vatt').textContent = at === 0 ? 'no (tutte piene)' : '1 m ' + pc(1) + ' · 2 m ' + pc(2) + ' · 5 m ' + pc(5) + ' · 10 m ' + pc(10);
     document.querySelectorAll('.perMeta').forEach(e => e.style.display = $('percorso').value === 'cont' ? 'none' : '');
   };
   const intervallo = () => { const modo = +$('tmodo').value, t = $('taglio');
@@ -320,15 +329,16 @@ async function avvia() {
   $('tmodo').onchange = () => { const m = +$('tmodo').value; intervallo();
     if (m === 0 && ultimoModo !== 0) $('taglio').value = 2.5; if (m === 1) $('taglio').value = 2; ultimoModo = m; applicaTaglio(); etichette(); ricalcolaDopo(); };
   $('taglio').oninput = () => { applicaTaglio(); etichette(); ricalcolaDopo(); };
-  $('ex').oninput = () => { U.ex.value = +$('ex').value; etichette(); };
+  $('ex').oninput = () => { U.ex.value = +$('ex').value; etichette(); ricalcolaDopo(); };
   $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); };
-  $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); };
+  $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); ricalcolaDopo(); };
+  $('att').oninput = () => { etichette(); ricalcolaDopo(); };
   $('dett').onchange = preparaOrizzonti;
   $('percorso').onchange = () => { tAnim = 0; partenza = az; etichette(); };
   $('colore').onchange = () => U.colore.value = +$('colore').value;
   $('ombre').onchange = () => U.ombre.value = $('ombre').checked ? 1 : 0;
   $('sole').onchange = () => { lampada.visible = raggio.visible = arco.visible = $('sole').checked; };
-  $('el').oninput = () => { etichette(); aggiornaLuce(); };
+  $('el').oninput = () => { etichette(); aggiornaLuce(); ricalcolaDopo(); };
   let TpPrima = +$('vel2').value;
   $('vel2').oninput = () => { const Tp = +$('vel2').value; tAnim *= Tp / TpPrima; TpPrima = Tp; etichette(); };   // stessa posizione nel ciclo
   $('az').oninput = () => { inMoto = false; $('play').textContent = 'Riprendi'; az = +$('az').value; partenza = az; tAnim = 0; settore = az; lungh = $('percorso').value === 'cont' ? 360 : 180; aggiornaLuce(); };
