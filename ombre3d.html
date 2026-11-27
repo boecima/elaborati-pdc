@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Modello 3D a luce radente</title>
+<link rel="stylesheet" href="stile.css?v=c29b8710">
+<style>
+  body { overflow: hidden; }
+  #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--carta); border-bottom: 1px solid var(--linea); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  header .sp { flex: 1; }
+  #vista { position: relative; min-height: 0; background: #2b2f33; }
+  #vista canvas { display: block; }
+  #pannello { position: absolute; top: 10px; left: 10px; width: 290px; max-height: calc(100% - 20px); overflow: auto; background: rgba(255,255,255,.95); border: 1px solid var(--linea); border-radius: 8px; padding: 12px; display: grid; gap: 9px; }
+  #pannello h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 0; color: var(--tenue); }
+  #pannello label { display: grid; gap: 3px; font-size: 13px; }
+  #pannello label span b { font-variant-numeric: tabular-nums; }
+  #pannello input[type=range] { width: 100%; }
+  #pannello select { font: inherit; font-size: 13px; padding: 3px; }
+  .riga { display: flex; gap: 6px; flex-wrap: wrap; }
+  .riga button { padding: 5px 9px; font-size: 13px; }
+  .chk { display: flex !important; align-items: center; gap: 7px; }
+  #chiudi { display: none; }
+  #stato { position: absolute; inset: 0; display: grid; place-items: center; background: #2b2f33; color: #ddd; font-size: 15px; z-index: 5; }
+  #aiuto { font-size: 12px; color: var(--tenue); margin: 0; }
+  #bussola { position: absolute; right: 12px; bottom: 12px; width: 150px; height: 150px; background: rgba(255,255,255,.92); border-radius: 50%; border: 1px solid var(--linea); }
+  #play { font-weight: 600; min-width: 88px; }
+  @media (max-width: 760px) {
+    #pannello { width: auto; right: 10px; max-height: 62%; }
+    #pannello.chiuso > *:not(#chiudi) { display: none; }
+    #chiudi { display: block; }
+    #bussola { width: 110px; height: 110px; }
+  }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Modello 3D &middot; luce radente che gira</h1>
+    <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
+    <span class="sp"></span>
+    <button id="foto" title="Salva un'immagine PNG della vista">Istantanea</button>
+    <a class="btn" href="sezioni3d.html">Modello con sezioni</a>
+    <a class="btn" href="index.html">Elenco dei file</a>
+    <button id="esci">Esci</button>
+  </header>
+  <div id="vista">
+    <div id="stato">Caricamento del modello...</div>
+    <div id="pannello">
+      <button id="chiudi">Comandi</button>
+      <h2>Luce</h2>
+      <div class="riga"><button id="play">Pausa</button><button id="ricomincia">Ricomincia</button></div>
+      <label><span>Direzione della luce (azimut): <b id="vaz"></b></span><input id="az" type="range" min="0" max="360" step="0.5" value="0"></label>
+      <label><span>Altezza della luce sull'orizzonte: <b id="vel"></b></span><input id="el" type="range" min="2" max="80" step="0.5" value="18"></label>
+      <label><span>Durata di un passaggio di 180&deg;: <b id="vvel"></b></span><input id="vel2" type="range" min="2" max="40" step="0.5" value="9"></label>
+      <label><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+      <label><span>Poi la met&agrave; si sposta di</span><select id="passo"><option value="180" selected>180&deg; (l'altra met&agrave;)</option><option value="90">90&deg;</option><option value="45">45&deg;</option></select></label>
+      <h2>Taglio in altezza</h2>
+      <label><span>Tipo di taglio</span><select id="tmodo"><option value="2" selected>nessuno</option><option value="0">altezza massima sopra il terreno</option><option value="1">quota massima (rispetto a CS)</option></select></label>
+      <label><span>Taglio a: <b id="vtaglio"></b></span><input id="taglio" type="range" min="0.2" max="32" step="0.1" value="32"></label>
+      <p id="aiuto" style="margin-top:-4px">Tutto quello che supera il taglio viene appiattito alla quota del taglio: le ombre lunghe degli edifici alti non coprono pi&ugrave; i rilievi bassi (gradini, muretti, marciapiedi, scarpate).</p>
+      <h2>Resa</h2>
+      <label><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
+      <label><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.22"></label>
+      <label><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="2" max="60" step="1" value="18"></label>
+      <label><span>Colore</span><select id="colore"><option value="0" selected>grigio (gesso)</option><option value="2">per quota</option><option value="1">ortofoto (contiene anche gli alberi)</option></select></label>
+      <label class="chk"><input id="ombre" type="checkbox" checked> Ombre portate</label>
+      <label class="chk"><input id="sole" type="checkbox" checked> Mostra la lampada e il semicerchio</label>
+      <div class="riga"><button id="alto">Dall'alto</button><button id="prosp">Prospettica</button></div>
+      <p id="aiuto">Superficie a 20 cm <b>senza alberi</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome il terreno, sugli edifici la copertura ripulita. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+    </div>
+    <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
+  </div>
+</div>
+<script src="base.js?v=c29b8710"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id), fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
+const stato = $('stato');
+try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; }
+
+async function avvia() {
+  const indice = await PDC.accesso();
+  $('esci').onclick = PDC.esci;
+  if (!indice.dati.ombre) throw new Error('dati della superficie non pubblicati');
+  const M = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.meta)));
+  const O = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.ombre_meta)));
+  stato.textContent = 'Caricamento delle quote (20 cm)...';
+  const raw = new Uint8Array(await new Response(new Blob([await PDC.decifra(indice.dati.ombre)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const { nu, nv, passo: S, u0: U0, v0: V0, u1: U1, v1: V1 } = O, n = nu * nv;
+  const SUP = new Uint16Array(raw.buffer, 0, n), TER = new Uint16Array(raw.buffer, 2 * n, n), MSK = raw.subarray(4 * n, 5 * n);
+  const q = w => w / 100 - O.offset, uc = (U0 + U1) / 2, vc = (V0 + V1) / 2, th = M.theta * Math.PI / 180;
+  const sup = new Float32Array(n), ter = new Float32Array(n);
+  for (let k = 0; k < n; k++) { sup[k] = q(SUP[k]); ter[k] = q(TER[k]); }
+  $('titolo').textContent = M.comune + ' - stato di fatto da rilievo APR, senza alberi';
+
+  // ---------- scena ----------
+  const vista = $('vista'), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); vista.appendChild(renderer.domElement);
+  if (!renderer.capabilities.isWebGL2) throw new Error('serve un browser con WebGL 2');
+  const lineare = renderer.extensions.has('OES_texture_float_linear');
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b2f33);
+  const cam = new THREE.PerspectiveCamera(40, 1, 1, 4000);
+  const ctl = new OrbitControls(cam, renderer.domElement); ctl.maxPolarAngle = Math.PI / 2 - 0.02; ctl.enableDamping = true; ctl.dampingFactor = 0.12;
+
+  // texture delle quote: R = quota dopo il taglio (m), G = dentro l'area rilevata
+  const dati = new Float32Array(2 * n);
+  for (let k = 0; k < n; k++) dati[2 * k + 1] = (MSK[k] & 4) ? 1 : 0;
+  const tH = new THREE.DataTexture(dati, nu, nv, THREE.RGFormat, THREE.FloatType);
+  tH.minFilter = tH.magFilter = lineare ? THREE.LinearFilter : THREE.NearestFilter; tH.wrapS = tH.wrapT = THREE.ClampToEdgeWrapping; tH.flipY = false;
+  let zTop = 0;
+  function applicaTaglio() {
+    const modo = +$('tmodo').value, h = +$('taglio').value; zTop = -1e9;
+    for (let k = 0; k < n; k++) {
+      let z = sup[k];
+      if (modo === 0) z = Math.min(z, ter[k] + h); else if (modo === 1) z = Math.min(z, h);
+      dati[2 * k] = z; if (z > zTop && (MSK[k] & 4)) zTop = z;
+    }
+    tH.needsUpdate = true; U.zTop.value = zTop;
+  }
+
+  stato.textContent = 'Caricamento dell\'ortofoto...';
+  const orto = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([await PDC.decifra(indice.dati.ortofoto)], { type: 'image/jpeg' })));
+  orto.colorSpace = THREE.NoColorSpace; orto.anisotropy = 8;
+  stato.textContent = 'Costruzione del modello...'; await new Promise(r => setTimeout(r, 30));
+
+  const U = {
+    tH: { value: tH }, orto: { value: orto }, dim: { value: new THREE.Vector2(nu, nv) }, S: { value: S },
+    U0: { value: U0 }, V0: { value: V0 }, U1: { value: U1 }, V1: { value: V1 }, uc: { value: uc }, vc: { value: vc },
+    ex: { value: 1 }, zTop: { value: 0 }, sunH: { value: new THREE.Vector2(1, 0) }, sinE: { value: .3 }, tanE: { value: .3 }, cosE: { value: .95 },
+    amb: { value: .22 }, mor: { value: 18 }, colore: { value: 0 }, ombre: { value: 1 }, zLo: { value: -5 }, zHi: { value: 25 }
+  };
+  const comune = /* glsl */`
+    uniform highp sampler2D tH; uniform vec2 dim; uniform float S, U0, V0, U1, V1, uc, vc, ex;
+    vec2 tc(vec2 p) { return vec2((p.x - U0) / (S * dim.x), (V1 - p.y) / (S * dim.y)); }
+    float H(vec2 p) { return texture(tH, tc(p)).r * ex; }`;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: comune + /* glsl */`
+      varying vec2 vP;
+      void main() {
+        vec2 p = vec2(position.x + uc, -position.z + vc); vP = p;
+        vec3 w = vec3(position.x, H(p), position.z);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0);
+      }`,
+    fragmentShader: comune + /* glsl */`
+      uniform sampler2D orto; uniform float zTop, sinE, tanE, cosE, amb, mor, colore, ombre, zLo, zHi; uniform vec2 sunH;
+      varying vec2 vP;
+      vec3 rampa(float t) {   // basso blu-verde, medio giallo, alto rosso-bianco
+        t = clamp(t, 0., 1.);
+        vec3 a = vec3(.27,.45,.62), b = vec3(.55,.72,.50), c = vec3(.93,.86,.55), d = vec3(.85,.52,.38), e = vec3(.97,.95,.93);
+        if (t < .25) return mix(a, b, t / .25); if (t < .5) return mix(b, c, (t - .25) / .25); if (t < .75) return mix(c, d, (t - .5) / .25); return mix(d, e, (t - .75) / .25);
+      }
+      float ombra(vec2 p, float h0) {
+        float res = 1., t = .5 * S;
+        for (int i = 0; i < 320; i++) {
+          vec2 r = p + sunH * t;
+          if (r.x < U0 || r.x > U1 || r.y < V0 || r.y > V1) break;
+          float zr = h0 + t * tanE + .02 * ex;
+          if (zr > zTop * ex + .05) break;
+          float d = zr - H(r);
+          if (d < 0.) return 0.;
+          res = min(res, mor * d / t);
+          t += S * (.5 + .035 * t);
+        }
+        return clamp(res, 0., 1.);
+      }
+      void main() {
+        vec4 hv = texture(tH, tc(vP)); if (hv.g < .5) discard;
+        float h0 = hv.r * ex;
+        float hx = (H(vP + vec2(S, 0.)) - H(vP - vec2(S, 0.))) / (2. * S), hy = (H(vP + vec2(0., S)) - H(vP - vec2(0., S))) / (2. * S);
+        vec3 N = normalize(vec3(-hx, -hy, 1.)), L = vec3(sunH * cosE, sinE);
+        float lam = max(dot(N, L), 0.);
+        float sh = (ombre > .5 && lam > 0.) ? ombra(vP, h0) : 1.;
+        vec3 alb = vec3(.86);
+        if (colore > 1.5) alb = rampa((hv.r - zLo) / (zHi - zLo));
+        else if (colore > .5) alb = texture2D(orto, vec2((vP.x - U0) / (U1 - U0), (vP.y - V0) / (V1 - V0))).rgb;
+        vec3 sole = vec3(1., .97, .9), cielo = vec3(.80, .86, 1.);
+        vec3 c = alb * (amb * cielo * (.55 + .45 * N.z) + (1. - amb) * 1.15 * sole * lam * sh);
+        gl_FragColor = vec4(pow(c, vec3(1. / 1.15)), 1.);
+      }`
+  });
+  // griglia di vertici ogni 2 celle (40 cm): l'ombreggiatura e' calcolata per pixel sulle quote a 20 cm
+  const K = 2, geo = new THREE.PlaneGeometry(U1 - U0, V1 - V0, Math.floor(nu / K), Math.floor(nv / K)); geo.rotateX(-Math.PI / 2);
+  const terreno = new THREE.Mesh(geo, mat); terreno.frustumCulled = false; scene.add(terreno);
+  // nel mondo: x = u - uc, y = z, z = -(v - vc); nello shader il vettore luce e' (u, v, z)
+
+  // lampada e semicerchio percorso
+  const lampada = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+  const raggio = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffd84a, transparent: true, opacity: .55 }));
+  const arco = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd84a }));
+  scene.add(lampada, raggio, arco);
+  const RL = 260;
+  const dirUV = az => { const a = az * Math.PI / 180, e = Math.sin(a), nn = Math.cos(a); return [e * Math.cos(th) + nn * Math.sin(th), -e * Math.sin(th) + nn * Math.cos(th)]; };
+  const W3 = (du, dv, z) => new THREE.Vector3(du, z, -dv);
+
+  // ---------- percorso della luce ----------
+  // ogni meta' (180 gradi) viene percorsa avanti e indietro "giri" volte, poi la meta' si sposta di "passo" gradi
+  let tAnim = 0, inMoto = true, ultimo = performance.now(), az = 0, partenza = 0;
+  function azimutAl(t) {
+    const Tp = +$('vel2').value, giri = +$('giri').value, P = t / Tp, np = 2 * giri;
+    const k = Math.floor(P / np), j = P - k * np, jj = Math.floor(j), f = j - jj;
+    const g = (1 - Math.cos(Math.PI * f)) / 2;           // rallenta agli estremi come un pendolo
+    const x = jj % 2 === 0 ? g : 1 - g;
+    const start = partenza + k * +$('passo').value;
+    return { az: ((start + 180 * x) % 360 + 360) % 360, start };
+  }
+  let settore = 0;
+  function aggiornaLuce() {
+    const el = +$('el').value * Math.PI / 180, [du, dv] = dirUV(az);
+    U.sunH.value.set(du, dv); U.sinE.value = Math.sin(el); U.cosE.value = Math.cos(el); U.tanE.value = Math.tan(el);
+    const c = new THREE.Vector3(0, 0, 0), p = W3(du * Math.cos(el) * RL, dv * Math.cos(el) * RL, Math.sin(el) * RL + 5);
+    lampada.position.copy(p); raggio.geometry.setFromPoints([c.clone().setY(5), p]);
+    const pts = []; for (let i = 0; i <= 90; i++) { const [a, b] = dirUV(settore + i * 2); pts.push(W3(a * RL * 1.02, b * RL * 1.02, 0)); }
+    arco.geometry.setFromPoints(pts);
+    $('vaz').textContent = fmt(az, 0) + '° (' + cardinale(az) + ')'; $('az').value = az;
+    bussola();
+  }
+  const cardinale = a => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(a / 45) % 8];
+  const bc = $('bussola'), bx = bc.getContext('2d');
+  function bussola() {
+    const W = bc.width, r = W / 2 - 26, cx = W / 2, cy = W / 2; bx.clearRect(0, 0, W, W);
+    bx.strokeStyle = '#999'; bx.lineWidth = 2; bx.beginPath(); bx.arc(cx, cy, r, 0, 7); bx.stroke();
+    bx.strokeStyle = '#e0a800'; bx.lineWidth = 9; bx.beginPath(); bx.arc(cx, cy, r, (settore - 90) * Math.PI / 180, (settore + 90) * Math.PI / 180); bx.stroke();
+    bx.fillStyle = '#333'; bx.font = 'bold 26px system-ui'; bx.textAlign = 'center'; bx.textBaseline = 'middle';
+    [['N', 0], ['E', 90], ['S', 180], ['O', 270]].forEach(([t, a]) => { const x = a * Math.PI / 180; bx.fillText(t, cx + Math.sin(x) * (r + 14) * .86, cy - Math.cos(x) * (r + 14) * .86); });
+    // sagoma degli edifici ruotata (asse u a theta gradi da Est)
+    const x = az * Math.PI / 180, sx = cx + Math.sin(x) * r, sy = cy - Math.cos(x) * r;
+    bx.strokeStyle = '#e0a800'; bx.lineWidth = 3; bx.beginPath(); bx.moveTo(cx, cy); bx.lineTo(sx, sy); bx.stroke();
+    bx.fillStyle = '#ffd84a'; bx.strokeStyle = '#8a6a00'; bx.beginPath(); bx.arc(sx, sy, 15, 0, 7); bx.fill(); bx.stroke();
+    bx.fillStyle = '#333'; bx.font = '22px system-ui'; bx.fillText(fmt(+$('el').value, 0) + '°', cx, cy + 34);
+  }
+
+  // ---------- comandi ----------
+  const etichette = () => {
+    const modo = +$('tmodo').value, h = +$('taglio').value;
+    $('taglio').disabled = modo === 2;
+    $('vtaglio').textContent = modo === 2 ? '-' : modo === 0 ? fmt(h, 1) + ' m sopra il terreno' : (h >= 0 ? '+' : '') + fmt(h, 2) + ' m';
+    $('vel').textContent = fmt(+$('el').value, 1) + '°'; $('vvel').textContent = fmt(+$('vel2').value, 1) + ' s';
+    $('vex').textContent = '×' + fmt(+$('ex').value, 1); $('vamb').textContent = fmt(+$('amb').value * 100, 0) + ' %';
+    $('vmor').textContent = +$('mor').value < 10 ? 'morbido' : +$('mor').value < 30 ? 'medio' : 'netto';
+  };
+  const intervallo = () => { const modo = +$('tmodo').value, t = $('taglio');
+    if (modo === 0) { t.min = 0.2; t.max = 32; t.step = 0.1; } else { t.min = Math.floor(O.zmin); t.max = Math.ceil(O.zmax); t.step = 0.05; } };
+  let ultimoModo = +$('tmodo').value;
+  $('tmodo').onchange = () => { const m = +$('tmodo').value; intervallo();
+    if (m === 0 && ultimoModo !== 0) $('taglio').value = 2.5; if (m === 1) $('taglio').value = 2; ultimoModo = m; applicaTaglio(); etichette(); };
+  $('taglio').oninput = () => { applicaTaglio(); etichette(); };
+  $('ex').oninput = () => { U.ex.value = +$('ex').value; etichette(); };
+  $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); };
+  $('mor').oninput = () => { U.mor.value = +$('mor').value; etichette(); };
+  $('colore').onchange = () => U.colore.value = +$('colore').value;
+  $('ombre').onchange = () => U.ombre.value = $('ombre').checked ? 1 : 0;
+  $('sole').onchange = () => { lampada.visible = raggio.visible = arco.visible = $('sole').checked; };
+  $('el').oninput = () => { etichette(); aggiornaLuce(); };
+  let TpPrima = +$('vel2').value;
+  $('vel2').oninput = () => { const Tp = +$('vel2').value; tAnim *= Tp / TpPrima; TpPrima = Tp; etichette(); };   // stessa posizione nel ciclo
+  $('az').oninput = () => { inMoto = false; $('play').textContent = 'Riprendi'; az = +$('az').value; partenza = az; tAnim = 0; settore = az; aggiornaLuce(); };
+  $('play').onclick = () => { inMoto = !inMoto; $('play').textContent = inMoto ? 'Pausa' : 'Riprendi'; ultimo = performance.now(); };
+  $('ricomincia').onclick = () => { partenza = 0; tAnim = 0; inMoto = true; $('play').textContent = 'Pausa'; ultimo = performance.now(); };
+  $('chiudi').onclick = () => $('pannello').classList.toggle('chiuso');
+  const vAlto = () => { cam.position.set(0, 420, 0.01); ctl.target.set(0, 0, 0); cam.up.set(0, 1, 0); ctl.update(); };
+  const vProsp = () => { cam.position.set(-150, 170, 210); ctl.target.set(-10, 0, 0); ctl.update(); };
+  $('alto').onclick = vAlto; $('prosp').onclick = vProsp;
+  $('foto').onclick = () => {
+    renderer.render(scene, cam); const cv = document.createElement('canvas'), a = renderer.domElement; cv.width = a.width; cv.height = a.height + 40;
+    const x = cv.getContext('2d'); x.drawImage(a, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, a.height, cv.width, 40); x.fillStyle = '#222'; x.font = '18px system-ui';
+    const modo = +$('tmodo').value;
+    x.fillText(M.comune + ' - superficie senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1), 12, a.height + 26);
+    const ora = new Date(), z2 = v => String(v).padStart(2, '0');
+    cv.toBlob(b => PDC.salva(b, `luce_radente_${ora.getFullYear()}${z2(ora.getMonth() + 1)}${z2(ora.getDate())}_${z2(ora.getHours())}${z2(ora.getMinutes())}.png`), 'image/png');
+  };
+
+  function dimensiona() { const w = vista.clientWidth, h = vista.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  addEventListener('resize', dimensiona); dimensiona();
+  U.zLo.value = O.zmin; U.zHi.value = O.zmax;
+  intervallo(); $('tmodo').value = '2'; ultimoModo = 2; applicaTaglio(); etichette(); vProsp();
+  az = azimutAl(0).az; settore = azimutAl(0).start; aggiornaLuce();
+  stato.remove();
+  window.__pdc = { U, scene, cam, ctl, renderer, applicaTaglio, stato: () => ({ az, settore, tAnim, inMoto, zTop }) };
+  // risoluzione adattiva: se la scheda grafica non tiene il passo, riduce i pixel calcolati (le ombre sono calcolate pixel per pixel)
+  let medio = 16, conta = 0, pr = renderer.getPixelRatio(); const prMax = pr;
+  renderer.setAnimationLoop(() => {
+    const ora = performance.now(), dt = Math.min(.1, (ora - ultimo) / 1000); ultimo = ora;
+    if (document.visibilityState === 'visible') { medio = .92 * medio + .08 * dt * 1000; if (++conta > 40) { conta = 0;
+      const npr = medio > 45 ? Math.max(.5, pr * .8) : medio < 22 ? Math.min(prMax, pr * 1.15) : pr;
+      if (Math.abs(npr - pr) > .01) { pr = npr; renderer.setPixelRatio(pr); dimensiona(); } } }
+    if (inMoto) { tAnim += dt; const r = azimutAl(tAnim); az = r.az; settore = r.start; aggiornaLuce(); }
+    ctl.update(); renderer.render(scene, cam);
+  });
+}
+</script>
+</body>
+</html>

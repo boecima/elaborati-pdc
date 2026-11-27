@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Elaborati per permesso di costruire</title>
-<link rel="stylesheet" href="stile.css?v=152c1329">
+<link rel="stylesheet" href="stile.css?v=c29b8710">
 <style>
   main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; }
   header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -36,11 +36,12 @@
   <header class="top"><h1>Elaborati per permesso di costruire</h1><button id="tutto" class="primario">Scarica tutto (zip)</button><button id="esci">Esci</button></header>
   <p class="sotto" id="intro"></p>
   <div class="lancio"><div><h2>Modello 3D con piano di taglio e sezione</h2><p>Sposta e ruota il piano di taglio sul modello, leggi la sezione in tempo reale ed esportala in PNG, CSV o DXF.</p></div><a href="sezioni3d.html">Apri lo strumento 3D</a></div>
+  <div class="lancio"><div><h2>Modello 3D a luce radente, senza alberi</h2><p>Una lampada gira attorno al rilievo (avanti e indietro su ogni met&agrave;) e le ombre fanno risaltare gradini, muretti e scarpate. Taglio in altezza per non far coprire i rilievi bassi dalle ombre degli edifici.</p></div><a href="ombre3d.html">Apri la luce radente</a></div>
   <div id="elenco"></div>
 </main>
 <div id="ante"><div class="capo"><b id="anome"></b><button id="apdf">Apri il PDF</button><button id="ascarica">Scarica</button><button id="achiudi">Chiudi</button></div><div class="corpo" id="acorpo"></div></div>
 <div id="avviso"></div>
-<script src="base.js?v=152c1329"></script>
+<script src="base.js?v=c29b8710"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id), avv = t => { const a = $('avviso'); a.textContent = t || ''; a.style.display = t ? 'block' : 'none'; };
