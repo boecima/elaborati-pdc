@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=470bb116">
+<link rel="stylesheet" href="stile.css?v=0eab6367">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -61,6 +61,8 @@
       <p id="aiuto" class="perOnda" style="margin-top:-4px">Il piatto si inclina e l'inclinazione gira in cerchio (non ruota su se stesso). Un clic sul modello ferma l'ondulazione; la vista la giri tu col mouse.</p>
       <label class="perGiro"><span>Direzione della luce (azimut): <b id="vaz"></b></span><input id="az" type="range" min="0" max="360" step="0.5" value="0"></label>
       <label><span>Altezza della luce sull'orizzonte: <b id="vel"></b></span><input id="el" type="range" min="2" max="80" step="0.5" value="18"></label>
+      <label><span>Distanza della lampada dal centro: <b id="vdist"></b></span><input id="dist" type="range" min="5" max="400" step="5" value="400"></label>
+      <p id="aiuto" style="margin-top:-4px">Tutto a destra = infinita (raggi paralleli). Avvicinandola, la luce arriva a raggiera e le ombre si allungano allontanandosi dalla lampada. L'altezza della lampada &egrave; distanza &times; inclinazione, ma resta almeno 1 m sopra il punto pi&ugrave; alto del modello.</p>
       <label class="perGiro"><span>Durata di un passaggio di 180&deg;: <b id="vvel"></b></span><input id="vel2" type="range" min="2" max="40" step="0.5" value="9"></label>
       <label class="perGiro"><span>Percorso della lampada</span><select id="percorso"><option value="misto" selected>met&agrave; avanti e indietro, poi un giro completo</option><option value="meta">solo met&agrave; avanti e indietro</option><option value="cont">giro continuo di 360&deg;</option></select></label>
       <label class="perMeta"><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
@@ -85,7 +87,7 @@
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=470bb116"></script>
+<script src="base.js?v=0eab6367"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -145,7 +147,7 @@ async function avvia() {
     tH: { value: tH }, orto: { value: orto }, dim: { value: new THREE.Vector2(nu, nv) }, S: { value: S },
     U0: { value: U0 }, V0: { value: V0 }, U1: { value: U1 }, V1: { value: V1 }, uc: { value: uc }, vc: { value: vc },
     ex: { value: 1 }, zTop: { value: 0 }, sunH: { value: new THREE.Vector2(1, 0) }, sinE: { value: .3 }, tanE: { value: .3 }, cosE: { value: .95 },
-    amb: { value: .22 }, mor: { value: .8 * Math.PI / 180 }, elev: { value: .3 }, hA: { value: null }, hB: { value: null }, mA: { value: new THREE.Vector4() }, mB: { value: new THREE.Vector4() }, wAB: { value: 0 }, colore: { value: 0 }, ombre: { value: 1 }, zLo: { value: -5 }, zHi: { value: 25 }
+    amb: { value: .22 }, mor: { value: .8 * Math.PI / 180 }, elev: { value: .3 }, hz0: { value: null }, hz1: { value: null }, hz2: { value: null }, hz3: { value: null }, hz4: { value: null }, hz5: { value: null }, lampM: { value: new THREE.Vector3() }, vicino: { value: 0 }, colore: { value: 0 }, ombre: { value: 1 }, zLo: { value: -5 }, zHi: { value: 25 }
   };
   const comune = /* glsl */`
     uniform highp sampler2D tH; uniform vec2 dim; uniform float S, U0, V0, U1, V1, uc, vc, ex;
@@ -161,7 +163,7 @@ async function avvia() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: comune + /* glsl */`
-      uniform sampler2D orto, hA, hB; uniform vec4 mA, mB; uniform float wAB, elev, zTop, sinE, tanE, cosE, amb, mor, colore, ombre, zLo, zHi; uniform vec2 sunH;
+      uniform sampler2D orto, hz0, hz1, hz2, hz3, hz4, hz5; uniform vec3 lampM; uniform float vicino, elev, zTop, sinE, tanE, cosE, amb, mor, colore, ombre, zLo, zHi; uniform vec2 sunH;
       varying vec2 vP;
       vec3 rampa(float t) {   // basso blu-verde, medio giallo, alto rosso-bianco
         t = clamp(t, 0., 1.);
@@ -172,13 +174,19 @@ async function avvia() {
         vec4 hv = texture(tH, tc(vP)); if (hv.g < .5) discard;
         float h0 = hv.r * ex;
         float hx = (H(vP + vec2(S, 0.)) - H(vP - vec2(S, 0.))) / (2. * S), hy = (H(vP + vec2(0., S)) - H(vP - vec2(0., S))) / (2. * S);
-        vec3 N = normalize(vec3(-hx, -hy, 1.)), L = vec3(sunH * cosE, sinE);
+        vec3 N = normalize(vec3(-hx, -hy, 1.));
+        // lampada lontana: raggi paralleli; lampada vicina: direzione ed elevazione diverse in ogni punto
+        vec3 L = vicino > .5 ? normalize(vec3(lampM.xy - vP, lampM.z - h0)) : vec3(sunH * cosE, sinE);
         float lam = max(dot(N, L), 0.);
         float sh = 1.;
-        if (ombre > .5 && lam > 0.) {      // luce gia' calcolata nella direzione della lampada (interpolata fra le due direzioni vicine)
-          vec2 t2 = tc(vP); float a = mix(dot(texture(hA, t2), mA), dot(texture(hB, t2), mB), wAB) * 1.5707963;
-          float hz = atan(ex * tan(min(a, 1.5)));
-          sh = smoothstep(hz - mor, hz + mor, elev);
+        if (ombre > .5 && lam > 0.) {      // orizzonte gia' calcolato nella direzione della lampada (interpolato fra le due direzioni vicine)
+          vec2 t2 = tc(vP);
+          vec4 T[6]; T[0] = texture(hz0, t2); T[1] = texture(hz1, t2); T[2] = texture(hz2, t2); T[3] = texture(hz3, t2); T[4] = texture(hz4, t2); T[5] = texture(hz5, t2);
+          float ph = atan(L.y, L.x); if (ph < 0.) ph += 6.2831853;
+          float f = ph / 6.2831853 * 24.; int i0 = int(floor(f)); if (i0 > 23) i0 = 23; int i1 = i0 == 23 ? 0 : i0 + 1;
+          float a = mix(T[i0 / 4][i0 - 4 * (i0 / 4)], T[i1 / 4][i1 - 4 * (i1 / 4)], fract(f)) * 1.5707963;
+          float hz = atan(ex * tan(min(a, 1.5))), el = asin(clamp(L.z, -1., 1.));
+          sh = smoothstep(hz - mor, hz + mor, el);
         }
         vec3 alb = vec3(.86);
         if (colore > 1.5) alb = rampa((hv.r - zLo) / (zHi - zLo));
@@ -255,12 +263,7 @@ async function avvia() {
   }
   // direzione della lampada (sistema u, v) -> indice frazionario fra le 24 direzioni
   function dirIndice(azg) { const [du, dv] = dirUV(azg); let ph = Math.atan2(dv, du); if (ph < 0) ph += 2 * Math.PI; return { f: ph / (2 * Math.PI) * ND }; }
-  const maschera = (v, c) => v.set(c === 0 ? 1 : 0, c === 1 ? 1 : 0, c === 2 ? 1 : 0, c === 3 ? 1 : 0);
-  function impostaLuceOmbre() {
-    if (!RT.length) return;
-    const f = luceF, i0 =Math.floor(f) % ND, i1 = (i0 + 1) % ND;
-    U.hA.value = RT[i0 >> 2].texture; U.hB.value = RT[i1 >> 2].texture; maschera(U.mA.value, i0 & 3); maschera(U.mB.value, i1 & 3); U.wAB.value = f - Math.floor(f);
-  }
+  function impostaLuceOmbre() { RT.forEach((r, i) => U['hz' + i].value = r.texture); }
   let attesaTaglio = null;
   const ricalcolaDopo = () => { clearTimeout(attesaTaglio); attesaTaglio = setTimeout(preparaOrizzonti, 200); $('calcolo').textContent = 'in attesa...'; };
 
@@ -294,7 +297,7 @@ async function avvia() {
   const onda = () => $('moto').value === 'onda';
   // direzione nel sistema u, v -> azimut geografico (inversa di dirUV)
   const azDaUV = (du, dv) => norm(Math.atan2(du * Math.cos(th) - dv * Math.sin(th), du * Math.sin(th) + dv * Math.cos(th)) * 180 / Math.PI);
-  const qP = new THREE.Quaternion(), asse = new THREE.Vector3();
+  const qP = new THREE.Quaternion(), asse = new THREE.Vector3(), DINF = 400;
   function aggiornaLuce() {
     const el = +$('el').value * Math.PI / 180; let du, dv;
     if (onda()) {     // luce fissa a destra o a sinistra della vista, orizzontalmente
@@ -310,11 +313,21 @@ async function avvia() {
     const ee = Math.asin(Math.max(-1, Math.min(1, Lm.y)));
     U.sunH.value.set(mu / mh, mv / mh); U.sinE.value = Math.sin(ee); U.cosE.value = Math.cos(ee); U.tanE.value = Math.tan(ee); U.elev.value = ee;
     let ph = Math.atan2(mv, mu); if (ph < 0) ph += 2 * Math.PI; luceF = ph / (2 * Math.PI) * ND;
-    const c = new THREE.Vector3(0, 0, 0), p = Lw.clone().multiplyScalar(RL).add(new THREE.Vector3(0, 5, 0));
+    // lampada vicina: a "dist" metri dal centro in pianta; altezza = dist x tan(elevazione), ma sempre almeno 1 m sopra il punto piu' alto
+    // (cosi' gli ostacoli al di la' della lampada non possono fare ombra e la mappa degli orizzonti resta esatta)
+    const dist = +$('dist').value, inf = dist >= DINF, c = new THREE.Vector3(0, 0, 0); let p, txt;
+    if (inf) { p = Lw.clone().multiplyScalar(RL).add(new THREE.Vector3(0, 5, 0)); U.vicino.value = 0; txt = 'infinita (raggi paralleli, come il sole)'; }
+    else {
+      const hMin = zTop * U.ex.value + 1, hL = Math.max(dist * Math.tan(el), hMin);
+      p = W3(du * dist, dv * dist, hL);
+      const pm = p.clone().applyQuaternion(qP.clone().invert()); U.lampM.value.set(pm.x + uc, vc - pm.z, pm.y); U.vicino.value = 1;
+      txt = fmt(dist, 0) + ' m, lampada a quota +' + fmt(hL / U.ex.value, 1) + ' m' + (hL > dist * Math.tan(el) + .01 ? ' (alzata sopra il punto più alto)' : '');
+    }
+    if ($('vdist').textContent !== txt) $('vdist').textContent = txt;
     lampada.position.copy(p); raggio.geometry.setFromPoints([c.clone().setY(5), p]);
     arco.visible = $('sole').checked && !onda();
-    const chiave = settore + '/' + lungh;
-    if (!onda() && chiave !== arcoFatto) { arcoFatto = chiave; const pts = []; for (let i = 0; i <= 90; i++) { const [a, b] = dirUV(settore + i * lungh / 90); pts.push(W3(a * RL * 1.02, b * RL * 1.02, 0)); }
+    const RA = inf ? RL : dist, chiave = settore + '/' + lungh + '/' + RA;
+    if (!onda() && chiave !== arcoFatto) { arcoFatto = chiave; const pts = []; for (let i = 0; i <= 90; i++) { const [a, b] = dirUV(settore + i * lungh / 90); pts.push(W3(a * RA * 1.02, b * RA * 1.02, 0)); }
       arco.geometry.setFromPoints(pts); }
     impostaLuceOmbre();
     $('vaz').textContent = fmt(az, 0) + '° (' + cardinale(az) + ')'; $('az').value = az;
@@ -385,7 +398,7 @@ async function avvia() {
     renderer.render(scene, cam); const cv = document.createElement('canvas'), a = renderer.domElement; cv.width = a.width; cv.height = a.height + 40;
     const x = cv.getContext('2d'); x.drawImage(a, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, a.height, cv.width, 40); x.fillStyle = '#222'; x.font = '18px system-ui';
     const modo = +$('tmodo').value;
-    x.fillText(M.comune + ' - superficie senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
+    x.fillText(M.comune + ' - superficie senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (+$('dist').value < DINF ? ' - lampada a ' + $('vdist').textContent : '') + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
     const ora = new Date(), z2 = v => String(v).padStart(2, '0');
     cv.toBlob(b => PDC.salva(b, `luce_radente_${ora.getFullYear()}${z2(ora.getMonth() + 1)}${z2(ora.getDate())}_${z2(ora.getHours())}${z2(ora.getMinutes())}.png`), 'image/png');
   };
