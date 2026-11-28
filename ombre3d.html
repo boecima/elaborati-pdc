@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=0eab6367">
+<link rel="stylesheet" href="stile.css?v=1bd9ee2b">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -52,6 +52,8 @@
     <div id="stato">Caricamento del modello...</div>
     <div id="pannello">
       <button id="chiudi">Comandi</button>
+      <h2>Modello</h2>
+      <label><span>Superficie</span><select id="modello"><option value="ric" selected>ricostruita: pareti dritte, falde piane, volumi a box</option><option value="ril">dal rilievo (punti, com'&egrave;)</option></select></label>
       <h2>Luce</h2>
       <label><span>Movimento</span><select id="moto"><option value="onda" selected>piatto che ondula, luce fissa</option><option value="giro">lampada che gira</option></select></label>
       <div class="riga"><button id="play">Pausa</button><button id="ricomincia">Ricomincia</button></div>
@@ -87,7 +89,7 @@
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=0eab6367"></script>
+<script src="base.js?v=1bd9ee2b"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -106,8 +108,15 @@ async function avvia() {
   const { nu, nv, passo: S, u0: U0, v0: V0, u1: U1, v1: V1 } = O, n = nu * nv;
   const SUP = new Uint16Array(raw.buffer, 0, n), TER = new Uint16Array(raw.buffer, 2 * n, n), MSK = raw.subarray(4 * n, 5 * n);
   const q = w => w / 100 - O.offset, uc = (U0 + U1) / 2, vc = (V0 + V1) / 2, th = M.theta * Math.PI / 180;
-  const sup = new Float32Array(n), ter = new Float32Array(n);
-  for (let k = 0; k < n; k++) { sup[k] = q(SUP[k]); ter[k] = q(TER[k]); }
+  const supRil = new Float32Array(n), ter = new Float32Array(n);
+  for (let k = 0; k < n; k++) { supRil[k] = q(SUP[k]); ter[k] = q(TER[k]); }
+  // modello ricostruito: pareti dritte, falde piane, sporgenze del tetto come box (pdc_ombre_ricostruito.py)
+  let supRic = null;
+  if (indice.dati.ombre_ric) {
+    const rr = new Uint8Array(await new Response(new Blob([await PDC.decifra(indice.dati.ombre_ric)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const R16 = new Uint16Array(rr.buffer, 0, n); supRic = new Float32Array(n); for (let k = 0; k < n; k++) supRic[k] = q(R16[k]);
+  } else { $('modello').value = 'ril'; $('modello').disabled = true; }
+  let sup = $('modello').value === 'ric' && supRic ? supRic : supRil;
   $('titolo').textContent = M.comune + ' - stato di fatto da rilievo APR, senza alberi';
 
   const dirUV = az => { const a = az * Math.PI / 180, e = Math.sin(a), nn = Math.cos(a); return [e * Math.cos(th) + nn * Math.sin(th), -e * Math.sin(th) + nn * Math.cos(th)]; };
@@ -369,6 +378,7 @@ async function avvia() {
   $('tmodo').onchange = () => { const m = +$('tmodo').value; intervallo();
     if (m === 0 && ultimoModo !== 0) $('taglio').value = 2.5; if (m === 1) $('taglio').value = 2; ultimoModo = m; applicaTaglio(); etichette(); ricalcolaDopo(); };
   $('taglio').oninput = () => { applicaTaglio(); etichette(); ricalcolaDopo(); };
+  $('modello').onchange = () => { sup = $('modello').value === 'ric' && supRic ? supRic : supRil; applicaTaglio(); ricalcolaDopo(); };
   $('ex').oninput = () => { U.ex.value = +$('ex').value; etichette(); };
   $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); };
   $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); };
@@ -398,7 +408,7 @@ async function avvia() {
     renderer.render(scene, cam); const cv = document.createElement('canvas'), a = renderer.domElement; cv.width = a.width; cv.height = a.height + 40;
     const x = cv.getContext('2d'); x.drawImage(a, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, a.height, cv.width, 40); x.fillStyle = '#222'; x.font = '18px system-ui';
     const modo = +$('tmodo').value;
-    x.fillText(M.comune + ' - superficie senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (+$('dist').value < DINF ? ' - lampada a ' + $('vdist').textContent : '') + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
+    x.fillText(M.comune + ' - superficie ' + ($('modello').value === 'ric' ? 'ricostruita' : 'dal rilievo') + ', senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (+$('dist').value < DINF ? ' - lampada a ' + $('vdist').textContent : '') + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
     const ora = new Date(), z2 = v => String(v).padStart(2, '0');
     cv.toBlob(b => PDC.salva(b, `luce_radente_${ora.getFullYear()}${z2(ora.getMonth() + 1)}${z2(ora.getDate())}_${z2(ora.getHours())}${z2(ora.getMinutes())}.png`), 'image/png');
   };
