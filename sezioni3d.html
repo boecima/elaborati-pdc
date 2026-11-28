@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D - taglio e sezioni</title>
-<link rel="stylesheet" href="stile.css?v=1bd9ee2b">
+<link rel="stylesheet" href="stile.css?v=7fd55c3b">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr 36vh; height: 100dvh; }
@@ -36,8 +36,12 @@
   @media (max-width: 760px) {
     #app { grid-template-rows: auto 1fr 40vh; }
     #pannello { width: auto; right: 10px; max-height: 62%; }
-    #pannello.chiuso > *:not(#chiudi) { display: none; }
+    #pannello.chiuso > *:not(#chiudi) { display: none !important; }
     #chiudi { display: block; }
+    header { gap: 6px; padding: 6px 8px; }
+    header h1 { font-size: 14px; flex-basis: 100%; }
+    #titolo { display: none; }
+    header .btn, header button { padding: 4px 8px; font-size: 13px; }
   }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
@@ -85,20 +89,21 @@
     <div id="lettura"></div>
   </div>
 </div>
-<script src="base.js?v=1bd9ee2b"></script>
+<script src="base.js?v=7fd55c3b"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id), fmt = (v, d = 2) => v.toFixed(d).replace('.', ','), fq = v => (v >= 0 ? '+' : '') + fmt(v);
 const stato = $('stato');
-try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; }
+if (innerWidth <= 760) $('pannello').classList.add('chiuso');
+try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; PDC.mostraErrore(e.message + (e.stack ? '\n' + e.stack.split('\n').slice(0, 3).join('\n') : '')); }
 
 async function avvia() {
   const indice = await PDC.accesso();
   $('esci').onclick = PDC.esci;
   const M = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.meta)));
   stato.textContent = 'Caricamento delle quote...';
-  const raw = new Uint8Array(await new Response(new Blob([await PDC.decifra(indice.dati.griglie)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const raw = await PDC.scompatta(await PDC.decifra(indice.dati.griglie));
   const { nu, nv, passo: S, u0, v0, u1, v1 } = M, n = nu * nv;
   const T = new Uint16Array(raw.buffer, 0, n), RZ = new Uint16Array(raw.buffer, 2 * n, n), VZ = new Uint16Array(raw.buffer, 4 * n, n), CID = raw.subarray(6 * n, 7 * n), MIS = raw.subarray(7 * n, 8 * n);
   const q = w => w / 100 - M.offset, uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, th = M.theta * Math.PI / 180;
@@ -110,6 +115,7 @@ async function avvia() {
   // ---------- scena ----------
   const vista = $('vista'), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.localClippingEnabled = true; vista.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); PDC.mostraErrore('la scheda grafica ha interrotto il disegno (contesto WebGL perso). Ricarica la pagina.'); });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9eef2);
   const cam = new THREE.PerspectiveCamera(42, 1, 1, 3000); cam.position.set(-105, 150, 185);
   const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(-20, 8, 0); ctl.maxPolarAngle = Math.PI / 2 - 0.02; ctl.enableDamping = true; ctl.dampingFactor = 0.12;

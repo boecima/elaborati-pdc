@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=1bd9ee2b">
+<link rel="stylesheet" href="stile.css?v=7fd55c3b">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -30,9 +30,13 @@
   #play { font-weight: 600; min-width: 88px; }
   @media (max-width: 760px) {
     #pannello { width: auto; right: 10px; max-height: 62%; }
-    #pannello.chiuso > *:not(#chiudi) { display: none; }
+    #pannello.chiuso > *:not(#chiudi) { display: none !important; }
     #chiudi { display: block; }
     #bussola { width: 110px; height: 110px; }
+    header { gap: 6px; padding: 6px 8px; }
+    header h1 { font-size: 14px; flex-basis: 100%; }
+    #titolo { display: none; }
+    header .btn, header button { padding: 4px 8px; font-size: 13px; }
   }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
@@ -89,13 +93,17 @@
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=1bd9ee2b"></script>
+<script src="base.js?v=7fd55c3b"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id), fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
 const stato = $('stato');
-try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; }
+// telefoni e tablet: pannello chiuso e ombre a 40 cm (meno calcolo per la scheda grafica)
+const tocco = matchMedia('(pointer: coarse)').matches;
+if (tocco) $('dett').value = '2';
+if (innerWidth <= 760) $('pannello').classList.add('chiuso');
+try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; PDC.mostraErrore(e.message + (e.stack ? '\n' + e.stack.split('\n').slice(0, 3).join('\n') : '')); }
 
 async function avvia() {
   const indice = await PDC.accesso();
@@ -104,7 +112,7 @@ async function avvia() {
   const M = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.meta)));
   const O = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.ombre_meta)));
   stato.textContent = 'Caricamento delle quote (20 cm)...';
-  const raw = new Uint8Array(await new Response(new Blob([await PDC.decifra(indice.dati.ombre)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const raw = await PDC.scompatta(await PDC.decifra(indice.dati.ombre));
   const { nu, nv, passo: S, u0: U0, v0: V0, u1: U1, v1: V1 } = O, n = nu * nv;
   const SUP = new Uint16Array(raw.buffer, 0, n), TER = new Uint16Array(raw.buffer, 2 * n, n), MSK = raw.subarray(4 * n, 5 * n);
   const q = w => w / 100 - O.offset, uc = (U0 + U1) / 2, vc = (V0 + V1) / 2, th = M.theta * Math.PI / 180;
@@ -113,7 +121,7 @@ async function avvia() {
   // modello ricostruito: pareti dritte, falde piane, sporgenze del tetto come box (pdc_ombre_ricostruito.py)
   let supRic = null;
   if (indice.dati.ombre_ric) {
-    const rr = new Uint8Array(await new Response(new Blob([await PDC.decifra(indice.dati.ombre_ric)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const rr = await PDC.scompatta(await PDC.decifra(indice.dati.ombre_ric));
     const R16 = new Uint16Array(rr.buffer, 0, n); supRic = new Float32Array(n); for (let k = 0; k < n; k++) supRic[k] = q(R16[k]);
   } else { $('modello').value = 'ril'; $('modello').disabled = true; }
   let sup = $('modello').value === 'ric' && supRic ? supRic : supRil;
@@ -126,6 +134,8 @@ async function avvia() {
   const vista = $('vista'), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); vista.appendChild(renderer.domElement);
   if (!renderer.capabilities.isWebGL2) throw new Error('serve un browser con WebGL 2');
+  renderer.debug.onShaderError = (gl, prog, vs, fs) => PDC.mostraErrore('shader non compilato dalla scheda grafica: ' + (gl.getProgramInfoLog(prog) || '') + ' ' + (gl.getShaderInfoLog(vs) || '') + ' ' + (gl.getShaderInfoLog(fs) || ''));
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); PDC.mostraErrore('la scheda grafica ha interrotto il disegno (contesto WebGL perso). Ricarica la pagina; se si ripete, scegli Dettaglio delle ombre 40 cm o togli le ombre portate.'); });
   const lineare = renderer.extensions.has('OES_texture_float_linear');
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b2f33);
   const cam = new THREE.PerspectiveCamera(40, 1, 1, 4000);
@@ -179,6 +189,13 @@ async function avvia() {
         vec3 a = vec3(.27,.45,.62), b = vec3(.55,.72,.50), c = vec3(.93,.86,.55), d = vec3(.85,.52,.38), e = vec3(.97,.95,.93);
         if (t < .25) return mix(a, b, t / .25); if (t < .5) return mix(b, c, (t - .25) / .25); if (t < .75) return mix(c, d, (t - .5) / .25); return mix(d, e, (t - .75) / .25);
       }
+      // orizzonte nella direzione i (0-23): 4 direzioni per texture. Solo indici costanti (alcune schede grafiche dei telefoni non reggono gli indici variabili)
+      float canale(vec4 v, int c) { return c == 0 ? v.x : c == 1 ? v.y : c == 2 ? v.z : v.w; }
+      float oriz(int i, vec2 t) {
+        int c = i - 4 * (i / 4);
+        if (i < 4) return canale(texture(hz0, t), c); if (i < 8) return canale(texture(hz1, t), c); if (i < 12) return canale(texture(hz2, t), c);
+        if (i < 16) return canale(texture(hz3, t), c); if (i < 20) return canale(texture(hz4, t), c); return canale(texture(hz5, t), c);
+      }
       void main() {
         vec4 hv = texture(tH, tc(vP)); if (hv.g < .5) discard;
         float h0 = hv.r * ex;
@@ -190,10 +207,9 @@ async function avvia() {
         float sh = 1.;
         if (ombre > .5 && lam > 0.) {      // orizzonte gia' calcolato nella direzione della lampada (interpolato fra le due direzioni vicine)
           vec2 t2 = tc(vP);
-          vec4 T[6]; T[0] = texture(hz0, t2); T[1] = texture(hz1, t2); T[2] = texture(hz2, t2); T[3] = texture(hz3, t2); T[4] = texture(hz4, t2); T[5] = texture(hz5, t2);
           float ph = atan(L.y, L.x); if (ph < 0.) ph += 6.2831853;
           float f = ph / 6.2831853 * 24.; int i0 = int(floor(f)); if (i0 > 23) i0 = 23; int i1 = i0 == 23 ? 0 : i0 + 1;
-          float a = mix(T[i0 / 4][i0 - 4 * (i0 / 4)], T[i1 / 4][i1 - 4 * (i1 / 4)], fract(f)) * 1.5707963;
+          float a = mix(oriz(i0, t2), oriz(i1, t2), fract(f)) * 1.5707963;
           float hz = atan(ex * tan(min(a, 1.5))), el = asin(clamp(L.z, -1., 1.));
           sh = smoothstep(hz - mor, hz + mor, el);
         }
@@ -253,7 +269,7 @@ async function avvia() {
     }
     const mu = matO.uniforms; mu.passoC.value = S * k; mu.zTopC.value = zTop;
     mu.attC.value = +$('att').value;
-    const H_ = Math.max(8, Math.round(24 * k));                     // righe per striscia
+    const H_ = tocco ? 6 : Math.max(8, Math.round(24 * k));          // righe per striscia (pezzi piccoli sui telefoni: la scheda grafica non va in blocco)
     lavori = []; for (let y = 0; y < h; y += H_) for (let r = 0; r < NT; r++) lavori.push({ r, y, h: Math.min(H_, h - y) });
     // prima le direzioni vicine alla lampada
     const f = luceF; lavori.sort((a, b) => distDir(a.r, f) - distDir(b.r, f) || a.y - b.y); totLavori = lavori.length;

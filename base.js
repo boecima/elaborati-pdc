@@ -43,5 +43,29 @@ const PDC = (() => {
   async function blob(voce, campo = 'file', avanzamento) { return new Blob([await decifra(voce[campo], avanzamento)], { type: campo === 'file' ? voce.mime : 'image/jpeg' }); }
   function esci() { sessionStorage.removeItem('pdc'); location.href = 'index.html'; }
   function salva(b, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-  return { accesso, decifra, blob, esci, salva };
+  // decompressione zlib: DecompressionStream se il browser lo ha, altrimenti una libreria (browser vecchi / browser dei telefoni)
+  async function scompatta(buf) {
+    if (typeof DecompressionStream === 'function') {
+      try { return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); } catch (e) { }
+    }
+    const { unzlibSync } = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+    return unzlibSync(new Uint8Array(buf));
+  }
+  // dati del dispositivo, da mostrare insieme a un errore
+  function dispositivo() {
+    let gpu = 'WebGL 2 assente';
+    try { const g = document.createElement('canvas').getContext('webgl2'); if (g) { const e = g.getExtension('WEBGL_debug_renderer_info'); gpu = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } } catch (e) { }
+    return navigator.userAgent + ' | ' + gpu + ' | schermo ' + screen.width + 'x' + screen.height + ' x' + devicePixelRatio;
+  }
+  // qualsiasi errore non gestito compare a schermo (sui telefoni non c'e' la console)
+  function mostraErrore(msg) {
+    let b = document.getElementById('pdc-errore');
+    if (!b) { b = document.createElement('div'); b.id = 'pdc-errore'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fff3f0;color:#7a1c00;border:1px solid #d9805f;border-radius:8px;padding:10px 12px;font:13px/1.4 system-ui,sans-serif;max-height:45vh;overflow:auto;white-space:pre-wrap;word-break:break-word';
+      b.innerHTML = '<b>Si è verificato un errore.</b> Fai uno screenshot di questo riquadro e mandalo a chi ti ha dato il link.\n<span></span>\n<small style="color:#777"></small>'; document.body.appendChild(b);
+      b.querySelector('small').textContent = dispositivo(); }
+    b.querySelector('span').textContent += '\n' + msg;
+  }
+  addEventListener('error', e => mostraErrore((e.message || 'errore') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', e => mostraErrore('' + (e.reason && e.reason.message || e.reason)));
+  return { accesso, decifra, blob, esci, salva, scompatta, mostraErrore };
 })();
