@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=a4c450a7">
+<link rel="stylesheet" href="stile.css?v=21c21797">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -57,7 +57,7 @@
     <div id="pannello">
       <button id="chiudi">Comandi</button>
       <h2>Modello</h2>
-      <label><span>Superficie</span><select id="modello"><option value="ric" selected>ricostruita: pareti dritte, falde piane, volumi a box</option><option value="ril">dal rilievo (punti, com'&egrave;)</option></select></label>
+      <label><span>Superficie</span><select id="modello"><option value="alto" selected>a piani dal rilievo a 5 cm: riseghe, parapetti, cornici</option><option value="leggero">a piani dal rilievo a 5 cm, leggera (telefoni)</option><option value="ric">ricostruita: pareti dritte, falde piane, volumi a box</option><option value="ril">dal rilievo (punti, com'&egrave;)</option></select></label>
       <h2>Luce</h2>
       <label><span>Movimento</span><select id="moto"><option value="onda" selected>piatto che ondula, luce fissa</option><option value="giro">lampada che gira</option></select></label>
       <div class="riga"><button id="play">Pausa</button><button id="ricomincia">Ricomincia</button></div>
@@ -81,19 +81,20 @@
       <label><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
       <label><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.22"></label>
       <label><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="0.2" max="4" step="0.1" value="0.8"></label>
-      <label><span>Ombre degli oggetti alti pi&ugrave; corte: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
-      <p id="aiuto" style="margin-top:-4px">Lunghezza dell'ombra rispetto a quella vera: 100 % per ostacoli alti fino a 0,5 m sopra il punto, poi cala col logaritmo dell'altezza (minimo 10 %). Le ombre restano piene ma quelle degli edifici non coprono pi&ugrave; tutto. A 0 tutte le ombre hanno la lunghezza vera.</p>
-      <label><span>Dettaglio delle ombre</span><select id="dett"><option value="1" selected>20 cm (fine)</option><option value="2">40 cm (pi&ugrave; leggero)</option></select></label>
+      <label class="soloGriglia"><span>Ombre degli oggetti alti pi&ugrave; corte: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
+      <p id="aiuto" class="soloGriglia" style="margin-top:-4px">Lunghezza dell'ombra rispetto a quella vera: 100 % per ostacoli alti fino a 0,5 m sopra il punto, poi cala col logaritmo dell'altezza (minimo 10 %). Le ombre restano piene ma quelle degli edifici non coprono pi&ugrave; tutto. A 0 tutte le ombre hanno la lunghezza vera.</p>
+      <label class="soloGriglia"><span>Dettaglio delle ombre</span><select id="dett"><option value="1" selected>20 cm (fine)</option><option value="2">40 cm (pi&ugrave; leggero)</option></select></label>
       <label><span>Colore</span><select id="colore"><option value="0" selected>grigio (gesso)</option><option value="2">per quota</option><option value="1">ortofoto (contiene anche gli alberi)</option></select></label>
       <label class="chk"><input id="ombre" type="checkbox" checked> Ombre portate <small id="calcolo" style="color:#b06000"></small></label>
       <label class="chk"><input id="sole" type="checkbox" checked> Mostra la lampada e il semicerchio</label>
       <div class="riga"><button id="alto">Dall'alto</button><button id="prosp">Prospettica</button></div>
-      <p id="aiuto">Superficie a 20 cm <b>senza alberi n&eacute; piante basse</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome e nelle aree verdi il terreno spianato dai cespugli, sugli edifici la copertura ripulita. Le ombre si calcolano una sola volta per 24 direzioni (all'apertura e quando cambiano il taglio o l'accorciamento): poi la lampada gira senza ricalcoli. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+      <p id="aiuto" class="soloMesh">Superficie <b>a piani</b> ricostruita dal rilievo originale (51 milioni di punti) su una griglia a 5 cm e semplificata tenendo gli spigoli: le parti piane sono pochi triangoli grandi, riseghe, parapetti, cornici e lucernari restano. Senza alberi n&eacute; piante basse (sotto le chiome il terreno). Le ombre sono calcolate in tempo reale dalla scheda grafica; avvicinando la vista diventano pi&ugrave; fini. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+      <p id="aiuto" class="soloGriglia">Superficie a 20 cm <b>senza alberi n&eacute; piante basse</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome e nelle aree verdi il terreno spianato dai cespugli, sugli edifici la copertura ripulita. Le ombre si calcolano una sola volta per 24 direzioni (all'apertura e quando cambiano il taglio o l'accorciamento): poi la lampada gira senza ricalcoli. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
     </div>
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=a4c450a7"></script>
+<script src="base.js?v=21c21797"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -101,7 +102,7 @@ const $ = id => document.getElementById(id), fmt = (v, d = 1) => v.toFixed(d).re
 const stato = $('stato');
 // telefoni e tablet: pannello chiuso e ombre a 40 cm (meno calcolo per la scheda grafica)
 const tocco = matchMedia('(pointer: coarse)').matches;
-if (tocco) $('dett').value = '2';
+if (tocco) { $('dett').value = '2'; $('modello').value = 'leggero'; }
 if (innerWidth <= 760) $('pannello').classList.add('chiuso');
 try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; PDC.mostraErrore(e.message + (e.stack ? '\n' + e.stack.split('\n').slice(0, 3).join('\n') : '')); }
 
@@ -123,8 +124,9 @@ async function avvia() {
   if (indice.dati.ombre_ric) {
     const rr = await PDC.scompatta(await PDC.decifra(indice.dati.ombre_ric));
     const R16 = new Uint16Array(rr.buffer, 0, n); supRic = new Float32Array(n); for (let k = 0; k < n; k++) supRic[k] = q(R16[k]);
-  } else { $('modello').value = 'ril'; $('modello').disabled = true; }
-  let sup = $('modello').value === 'ric' && supRic ? supRic : supRil;
+  } else { $('modello').querySelector('option[value=ric]').remove(); }
+  const usaMesh = () => ['alto', 'leggero'].includes($('modello').value);
+  let sup = $('modello').value !== 'ril' && supRic ? supRic : supRil;
   $('titolo').textContent = M.comune + ' - stato di fatto da rilievo APR, senza alberi';
 
   const dirUV = az => { const a = az * Math.PI / 180, e = Math.sin(a), nn = Math.cos(a); return [e * Math.cos(th) + nn * Math.sin(th), -e * Math.sin(th) + nn * Math.cos(th)]; };
@@ -139,6 +141,7 @@ async function avvia() {
   const lineare = renderer.extensions.has('OES_texture_float_linear');
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2b2f33);
   const cam = new THREE.PerspectiveCamera(40, 1, 1, 4000);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const ctl = new OrbitControls(cam, renderer.domElement); ctl.maxPolarAngle = Math.PI / 2 - 0.02; ctl.enableDamping = true; ctl.dampingFactor = 0.12;
 
   // texture delle quote: R = quota dopo il taglio (m), G = dentro l'area rilevata
@@ -154,8 +157,9 @@ async function avvia() {
       if (modo === 0) z = Math.min(z, ter[k] + h); else if (modo === 1) z = Math.min(z, h);
       dati[2 * k] = z; if (z > zTop && (MSK[k] & 4)) zTop = z;
     }
-    tH.needsUpdate = true; U.zTop.value = zTop;
+    tH.needsUpdate = true; U.zTop.value = zTop; mU.cutMode.value = modo; mU.zCut.value = h; quoteMesh();
   }
+  const mU = { zCut: { value: 1e4 }, cutMode: { value: 2 }, ex: { value: 1 }, rotP: { value: new THREE.Matrix3() } };
 
   stato.textContent = 'Caricamento dell\'ortofoto...';
   const orto = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([await PDC.decifra(indice.dati.ortofoto)], { type: 'image/jpeg' })));
@@ -225,6 +229,100 @@ async function avvia() {
   const K = 2, geo = new THREE.PlaneGeometry(U1 - U0, V1 - V0, Math.floor(nu / K), Math.floor(nv / K)); geo.rotateX(-Math.PI / 2);
   const terreno = new THREE.Mesh(geo, mat); terreno.frustumCulled = false; scene.add(terreno);
   // nel mondo: x = u - uc, y = z, z = -(v - vc); nello shader il vettore luce e' (u, v, z)
+
+
+  // ---------- superficie a piani (mesh adattiva dal rilievo a 5 cm, pdc_mesh_dati.py) ----------
+  // ombre in tempo reale con le mappe d'ombra di three.js; taglio ed esagerazione applicati nei vertici (anche nel calcolo delle ombre)
+  const piatto = new THREE.Group(); piatto.visible = false; scene.add(piatto);
+  const hemi = new THREE.HemisphereLight(0xccdcff, 0x8a8478, 1), dirL = new THREE.DirectionalLight(0xfff8ea, 3), ptL = new THREE.PointLight(0xfff8ea, 3, 0, 0);
+  dirL.castShadow = ptL.castShadow = true; dirL.shadow.mapSize.set(tocco ? 2048 : 4096, tocco ? 2048 : 4096); dirL.shadow.bias = -0.0006;
+  ptL.shadow.mapSize.set(tocco ? 512 : 1024, tocco ? 512 : 1024); ptL.shadow.bias = -0.002; ptL.shadow.camera.far = 1200;
+  hemi.visible = dirL.visible = ptL.visible = false; scene.add(hemi, dirL, dirL.target, ptL);
+  function correggi(m) {
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, mU);
+      // muri: la griglia a 5 cm li fa a gradini con facce oblique alternate (strisce); le facce ripide prendono la normale dell'asse
+      // dell'edificio piu' vicino (gli edifici sono allineati agli assi u, v)
+      sh.fragmentShader = 'uniform mat3 rotP;' + String.fromCharCode(10) + sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        { vec3 nL = transpose(rotP) * (transpose(mat3(viewMatrix)) * normal);
+          if (abs(nL.y) < .3) { vec2 h = nL.xz; h = abs(h.x) > abs(h.y) ? vec2(sign(h.x), 0.) : vec2(0., sign(h.y)); normal = normalize(mat3(viewMatrix) * (rotP * normalize(vec3(h.x, nL.y, h.y)))); } }`);
+    };
+    m.customProgramCacheKey = () => 'pdc-mesh'; return m;
+  }
+  const matM = { gesso: correggi(new THREE.MeshLambertMaterial({ color: 0xdedcd8, flatShading: true, side: THREE.DoubleSide })),
+    quota: correggi(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })), foto: null };
+  let MM = null, meshCorrente = null, caricando = null;
+  const rampaJS = t => { t = Math.min(1, Math.max(0, t)); const P = [[.27,.45,.62],[.55,.72,.50],[.93,.86,.55],[.85,.52,.38],[.97,.95,.93]], i = Math.min(3, Math.floor(t * 4)), f = t * 4 - i; return P[i].map((a, k) => a + (P[i + 1][k] - a) * f); };
+  function terrenoIn(u, v) {        // terreno a 20 cm, bilineare
+    const x = Math.min(nu - 1.001, Math.max(0, (u - U0) / S - .5)), y = Math.min(nv - 1.001, Math.max(0, (V1 - v) / S - .5)), i = Math.floor(y), j = Math.floor(x), fx = x - j, fy = y - i, k = i * nu + j;
+    return (ter[k] * (1 - fx) + ter[k + 1] * fx) * (1 - fy) + (ter[k + nu] * (1 - fx) + ter[k + nu + 1] * fx) * fy;
+  }
+  async function caricaMesh(quale) {
+    if (!MM) MM = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.mesh_meta)));
+    stato.textContent = 'Caricamento della superficie a piani...'; if (!stato.isConnected) vista.appendChild(stato);
+    const b = await PDC.scompatta(await PDC.decifra(indice.dati['mesh_' + quale])), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let o = 4, NV = 0, NF = 0; const bl = [], nb = dv.getUint32(0, true);
+    for (let k = 0; k < nb; k++) {
+      const u0 = dv.getFloat32(o, true), v0 = dv.getFloat32(o + 4, true), a = dv.getUint32(o + 8, true), f = dv.getUint32(o + 12, true); o += 16;
+      bl.push({ u0, v0, V: new Uint16Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + a * 6)), F: new Uint16Array(b.buffer.slice(b.byteOffset + o + a * 6, b.byteOffset + o + a * 6 + f * 6)) });
+      o += a * 6 + f * 6; o += (4 - o % 4) % 4; NV += a; NF += f;
+    }
+    const pos = new Float32Array(NV * 3), uvA = new Float32Array(NV * 2), tr = new Float32Array(NV), col = new Float32Array(NV * 3), idx = new Uint32Array(NF * 3);
+    let pv = 0, pf = 0;
+    for (const k of bl) {
+      const n = k.V.length / 3;
+      for (let i = 0; i < n; i++) {
+        const u = k.u0 + k.V[3 * i] / 1000, v = k.v0 - k.V[3 * i + 1] / 1000, z = k.V[3 * i + 2] / 1000 - 20, w = pv + i;
+        pos[3 * w] = u - uc; pos[3 * w + 1] = z; pos[3 * w + 2] = -(v - vc); uvA[2 * w] = (u - MM.u0) / (MM.u1 - MM.u0); uvA[2 * w + 1] = (v - MM.v0) / (MM.v1 - MM.v0);
+        tr[w] = terrenoIn(u, v); const c = rampaJS((z - O.zmin) / (O.zmax - O.zmin)); col[3 * w] = c[0]; col[3 * w + 1] = c[1]; col[3 * w + 2] = c[2];
+      }
+      for (let i = 0; i < k.F.length; i++) idx[pf + i] = k.F[i] + pv;
+      pv += n; pf += k.F.length;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
+    g.setAttribute('terr', new THREE.BufferAttribute(tr, 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere(); g.userData = { z: Float32Array.from({ length: NV }, (_, i) => pos[3 * i + 1]), terr: tr };
+    const m = new THREE.Mesh(g, matM.gesso); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.userData.info = NF.toLocaleString('it') + ' triangoli';
+    stato.remove(); return m;
+  }
+  async function scegliMesh() {
+    const quale = $('modello').value;
+    if (!usaMesh()) { piatto.visible = false; terreno.visible = true; aspettoMesh(); return; }
+    if (!meshCorrente || meshCorrente.userData.q !== quale) {
+      const p = caricando = caricaMesh(quale); const m = await p; if (caricando !== p) return;
+      if (meshCorrente) { piatto.remove(meshCorrente); meshCorrente.geometry.dispose(); }
+      m.userData.q = quale; meshCorrente = m; piatto.add(m); quoteMesh();
+    }
+    piatto.visible = true; terreno.visible = false; aspettoMesh(); aggiornaLuce();
+  }
+  async function aspettoMesh() {
+    const sm = usaMesh(); document.querySelectorAll('.soloGriglia').forEach(e => e.style.display = sm ? 'none' : ''); document.querySelectorAll('.soloMesh').forEach(e => e.style.display = sm ? '' : 'none');
+    if (!sm) { hemi.visible = dirL.visible = ptL.visible = false; return; }
+    hemi.visible = true; if (!meshCorrente) return;
+    const c = +$('colore').value;
+    if (c === 1 && !matM.foto) { const tx = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([await PDC.decifra(indice.dati.mesh_colore)], { type: 'image/jpeg' }))); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; matM.foto = correggi(new THREE.MeshLambertMaterial({ map: tx, flatShading: true, side: THREE.DoubleSide })); }
+    meshCorrente.material = c === 1 ? matM.foto : c === 2 ? matM.quota : matM.gesso;
+    dirL.castShadow = ptL.castShadow = $('ombre').checked; dirL.shadow.radius = ptL.shadow.radius = 1 + +$('mor').value * 1.2;
+    const a = +$('amb').value; hemi.intensity = .4 + 3.2 * a; dirL.intensity = ptL.intensity = 3.4 * (1 - a);
+  }
+  // taglio ed esagerazione delle altezze applicati alle quote dei vertici (cosi' valgono anche per le ombre)
+  function quoteMesh() {
+    if (!meshCorrente) return;
+    const g = meshCorrente.geometry, P = g.attributes.position.array, Z0 = g.userData.z, T = g.userData.terr, m = mU.cutMode.value, h = mU.zCut.value, e = mU.ex.value;
+    for (let i = 0; i < Z0.length; i++) { const zc = m === 0 ? T[i] + h : m === 1 ? h : 1e4; P[3 * i + 1] = Math.min(Z0[i], zc) * e; }
+    g.attributes.position.needsUpdate = true; g.computeBoundingSphere();
+  }
+  // mappa d'ombra della luce lontana centrata sulla zona inquadrata: piu' ci si avvicina, piu' le ombre sono fini
+  function luceMesh(Lw, p, inf) {
+    if (!usaMesh()) return;
+    dirL.visible = inf; ptL.visible = !inf;
+    if (inf) {
+      const d = cam.position.distanceTo(ctl.target), R = Math.min(230, Math.max(18, d * .75)), c = ctl.target, sc = dirL.shadow.camera;
+      dirL.target.position.copy(c); dirL.position.copy(c).addScaledVector(Lw, 420);
+      sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix();
+    } else ptL.position.copy(p);
+  }
 
   // ---------- mappa degli orizzonti ----------
   // per ogni cella e per 24 direzioni: angolo sopra il quale il cielo e' libero. Una cella e' in ombra se la lampada sta sotto quell'angolo.
@@ -332,7 +430,7 @@ async function avvia() {
     } else [du, dv] = dirUV(az);
     const Lw = W3(du * Math.cos(el), dv * Math.cos(el), Math.sin(el));
     // piatto che ondula: inclinazione costante, l'asse dell'inclinazione gira in cerchio (il piatto non ruota su se stesso)
-    asse.set(Math.cos(fase), 0, Math.sin(fase)); qP.setFromAxisAngle(asse, onda() ? +$('inc').value * Math.PI / 180 : 0); terreno.quaternion.copy(qP);
+    asse.set(Math.cos(fase), 0, Math.sin(fase)); qP.setFromAxisAngle(asse, onda() ? +$('inc').value * Math.PI / 180 : 0); terreno.quaternion.copy(qP); piatto.quaternion.copy(qP); mU.rotP.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(qP));
     // luce vista dal modello inclinato: rotazione inversa
     const Lm = Lw.clone().applyQuaternion(qP.clone().invert()), mu = Lm.x, mv = -Lm.z, mh = Math.hypot(mu, mv) || 1e-6;
     const ee = Math.asin(Math.max(-1, Math.min(1, Lm.y)));
@@ -349,6 +447,7 @@ async function avvia() {
       txt = fmt(dist, 0) + ' m, lampada a quota +' + fmt(hL / U.ex.value, 1) + ' m' + (hL > dist * Math.tan(el) + .01 ? ' (alzata sopra il punto più alto)' : '');
     }
     if ($('vdist').textContent !== txt) $('vdist').textContent = txt;
+    luceMesh(Lw, p, inf);
     lampada.position.copy(p); raggio.geometry.setFromPoints([c.clone().setY(5), p]);
     arco.visible = $('sole').checked && !onda();
     const RA = inf ? RL : dist, chiave = settore + '/' + lungh + '/' + RA;
@@ -394,15 +493,15 @@ async function avvia() {
   $('tmodo').onchange = () => { const m = +$('tmodo').value; intervallo();
     if (m === 0 && ultimoModo !== 0) $('taglio').value = 2.5; if (m === 1) $('taglio').value = 2; ultimoModo = m; applicaTaglio(); etichette(); ricalcolaDopo(); };
   $('taglio').oninput = () => { applicaTaglio(); etichette(); ricalcolaDopo(); };
-  $('modello').onchange = () => { sup = $('modello').value === 'ric' && supRic ? supRic : supRil; applicaTaglio(); ricalcolaDopo(); };
-  $('ex').oninput = () => { U.ex.value = +$('ex').value; etichette(); };
-  $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); };
-  $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); };
+  $('modello').onchange = () => { sup = $('modello').value !== 'ril' && supRic ? supRic : supRil; applicaTaglio(); if (!usaMesh()) ricalcolaDopo(); scegliMesh().catch(e => PDC.mostraErrore(e.message)); };
+  $('ex').oninput = () => { U.ex.value = mU.ex.value = +$('ex').value; etichette(); quoteMesh(); };
+  $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); aspettoMesh(); };
+  $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); aspettoMesh(); };
   $('att').oninput = () => { etichette(); ricalcolaDopo(); };
   $('dett').onchange = preparaOrizzonti;
   $('percorso').onchange = () => { tAnim = 0; partenza = az; etichette(); };
-  $('colore').onchange = () => U.colore.value = +$('colore').value;
-  $('ombre').onchange = () => U.ombre.value = $('ombre').checked ? 1 : 0;
+  $('colore').onchange = () => { U.colore.value = +$('colore').value; aspettoMesh(); };
+  $('ombre').onchange = () => { U.ombre.value = $('ombre').checked ? 1 : 0; aspettoMesh(); };
   $('sole').onchange = () => { lampada.visible = raggio.visible = arco.visible = $('sole').checked; };
   $('el').oninput = () => { etichette(); aggiornaLuce(); };
   let TpPrima = +$('vel2').value;
@@ -424,7 +523,7 @@ async function avvia() {
     renderer.render(scene, cam); const cv = document.createElement('canvas'), a = renderer.domElement; cv.width = a.width; cv.height = a.height + 40;
     const x = cv.getContext('2d'); x.drawImage(a, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, a.height, cv.width, 40); x.fillStyle = '#222'; x.font = '18px system-ui';
     const modo = +$('tmodo').value;
-    x.fillText(M.comune + ' - superficie ' + ($('modello').value === 'ric' ? 'ricostruita' : 'dal rilievo') + ', senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (+$('dist').value < DINF ? ' - lampada a ' + $('vdist').textContent : '') + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
+    x.fillText(M.comune + ' - superficie ' + $('modello').selectedOptions[0].textContent.split(':')[0] + ', senza alberi - luce da ' + fmt(az, 0) + '° (' + cardinale(az) + '), ' + fmt(+$('el').value, 0) + '° sull\'orizzonte - taglio: ' + $('vtaglio').textContent + ' - altezze ×' + fmt(+$('ex').value, 1) + (+$('dist').value < DINF ? ' - lampada a ' + $('vdist').textContent : '') + (onda() ? ' - piatto inclinato di ' + fmt(+$('inc').value, 1) + '°' : ''), 12, a.height + 26);
     const ora = new Date(), z2 = v => String(v).padStart(2, '0');
     cv.toBlob(b => PDC.salva(b, `luce_radente_${ora.getFullYear()}${z2(ora.getMonth() + 1)}${z2(ora.getDate())}_${z2(ora.getHours())}${z2(ora.getMinutes())}.png`), 'image/png');
   };
@@ -434,8 +533,8 @@ async function avvia() {
   U.zLo.value = O.zmin; U.zHi.value = O.zmax;
   intervallo(); $('tmodo').value = '2'; ultimoModo = 2; applicaTaglio(); etichette(); vProsp();
   { const r = azimutAl(0); az = r.az; settore = r.start; lungh = r.len; } preparaOrizzonti(); aggiornaLuce();
-  stato.remove();
-  window.__pdc = { U, scene, cam, ctl, renderer, applicaTaglio, stato: () => ({ az, settore, lungh, tAnim, inMoto, zTop, lavori: lavori.length }), lavora };
+  stato.remove(); await scegliMesh();
+  window.__pdc = { piatto, dirL, scegliMesh, U, scene, cam, ctl, renderer, applicaTaglio, stato: () => ({ az, settore, lungh, tAnim, inMoto, zTop, lavori: lavori.length }), lavora };
   // risoluzione adattiva: se la scheda grafica non tiene il passo, riduce i pixel calcolati (le ombre sono calcolate pixel per pixel)
   let medio = 16, conta = 0, pr = renderer.getPixelRatio(); const prMax = pr;
   renderer.setAnimationLoop(() => {
@@ -443,7 +542,7 @@ async function avvia() {
     if (document.visibilityState === 'visible') { medio = .92 * medio + .08 * dt * 1000; if (++conta > 40) { conta = 0;
       const npr = medio > 45 ? Math.max(.5, pr * .8) : medio < 22 ? Math.min(prMax, pr * 1.15) : pr;
       if (Math.abs(npr - pr) > .01) { pr = npr; renderer.setPixelRatio(pr); dimensiona(); } } }
-    if (lavori.length) lavora(10);
+    if (lavori.length && !usaMesh()) lavora(10);
     if (onda()) { if (inMoto) fase += dt * 2 * Math.PI / +$('per').value; }
     else if (inMoto) { tAnim += dt; const r = azimutAl(tAnim); az = r.az; settore = r.start; lungh = r.len; }
     ctl.update(); aggiornaLuce(); renderer.render(scene, cam);
