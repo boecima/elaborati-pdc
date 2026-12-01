@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=34b9b302">
+<link rel="stylesheet" href="stile.css?v=435e835e">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -29,9 +29,11 @@
   #bussola { position: absolute; right: 12px; bottom: 12px; width: 150px; height: 150px; background: rgba(255,255,255,.92); border-radius: 50%; border: 1px solid var(--linea); }
   #play { font-weight: 600; min-width: 88px; }
   .nascosto { display: none !important; }
-  #barraAz { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 240px; }
-  #barraAz input { flex: 1; min-width: 120px; }
-  #barraAz b { font-variant-numeric: tabular-nums; min-width: 92px; }
+  #barre { flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
+  #barre label { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0; }
+  #barre span { min-width: 132px; }
+  #barre input { flex: 1; min-width: 120px; }
+  #barre b { font-variant-numeric: tabular-nums; min-width: 92px; }
   @media (max-width: 760px) {
     #pannello { width: auto; right: 10px; max-height: 62%; }
     #pannello.chiuso > *:not(#chiudi) { display: none !important; }
@@ -40,7 +42,10 @@
     header { gap: 6px; padding: 6px 8px; }
     header h1 { font-size: 14px; flex-basis: 100%; }
     #titolo { display: none; }
-    #barraAz { flex-basis: 100%; order: 5; }
+    #barre { flex-basis: 100%; order: 5; }
+    #barre span { min-width: 0; font-size: 12px; }
+    #barre b { min-width: 0; font-size: 12px; }
+    #barre input { min-width: 60px; }
     header .btn, header button { padding: 4px 8px; font-size: 13px; }
   }
 </style>
@@ -51,7 +56,10 @@
   <header>
     <h1>Modello 3D &middot; luce radente che gira</h1>
     <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
+    <div id="barre">
     <label id="barraAz" title="Direzione da cui arriva la luce (azimut geografico, 0 = nord)"><span>Direzione della luce</span><input id="az" type="range" min="0" max="360" step="0.5" value="0"><b id="vaz"></b></label>
+    <label id="barraTaglio" title="Quota massima rispetto a CS = 0,00: tutto quello che sta sopra viene appiattito alla quota del taglio"><span>Taglio in quota (CS)</span><input id="taglio" type="range" min="0.2" max="32" step="0.05" value="2"><b id="vtaglio"></b></label>
+    </div>
     <button id="play">Pausa</button>
     <button id="foto" title="Salva un'immagine PNG della vista">Istantanea</button>
     <a class="btn" href="sezioni3d.html">Modello con sezioni</a>
@@ -78,10 +86,9 @@
       <label class="perGiro nascosto"><span>Percorso della lampada</span><select id="percorso"><option value="misto" selected>met&agrave; avanti e indietro, poi un giro completo</option><option value="meta">solo met&agrave; avanti e indietro</option><option value="cont">giro continuo di 360&deg;</option></select></label>
       <label class="perMeta nascosto"><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
       <label class="perMeta nascosto"><span>Poi la met&agrave; si sposta di</span><select id="passo"><option value="180" selected>180&deg; (l'altra met&agrave;)</option><option value="90">90&deg;</option><option value="45">45&deg;</option></select></label>
-      <h2>Taglio in altezza</h2>
-      <label><span>Tipo di taglio</span><select id="tmodo"><option value="2" selected>nessuno</option><option value="0">altezza massima sopra il terreno</option><option value="1">quota massima (rispetto a CS)</option></select></label>
-      <label><span>Taglio a: <b id="vtaglio"></b></span><input id="taglio" type="range" min="0.2" max="32" step="0.1" value="32"></label>
-      <p id="aiuto" style="margin-top:-4px">Tutto quello che supera il taglio viene appiattito alla quota del taglio: le ombre lunghe degli edifici alti non coprono pi&ugrave; i rilievi bassi (gradini, muretti, marciapiedi, scarpate).</p>
+      <h2 class="nascosto">Taglio in altezza</h2>
+      <label class="nascosto"><span>Tipo di taglio</span><select id="tmodo"><option value="2">nessuno</option><option value="0">altezza massima sopra il terreno</option><option value="1" selected>quota massima (rispetto a CS)</option></select></label>
+      <p id="aiuto" class="nascosto" style="margin-top:-4px">Tutto quello che supera il taglio viene appiattito alla quota del taglio: le ombre lunghe degli edifici alti non coprono pi&ugrave; i rilievi bassi (gradini, muretti, marciapiedi, scarpate).</p>
       <h2>Ombre e vista</h2>
       <label class="nascosto"><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
       <label class="nascosto"><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.03"></label>
@@ -99,7 +106,7 @@
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=34b9b302"></script>
+<script src="base.js?v=435e835e"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -251,20 +258,29 @@ async function avvia() {
   const NL = String.fromCharCode(10);
   const LFB = THREE.ShaderChunk.lights_fragment_begin.split('getShadow( directionalShadowMap[ i ]').join('accorcia( directionalShadowMap[ i ]');
   if (LFB === THREE.ShaderChunk.lights_fragment_begin) console.warn('accorciamento delle ombre non applicato');
-  const ACC = `uniform sampler2D hT; uniform vec2 hDim, hSun; uniform float hS, hU0, hV1, hUc, hVc, attM, kD, exM, hTanE; varying vec3 vLoc;
+  // Stessa regola della griglia a 20 cm: dal punto si cammina verso la lampada sulla griglia delle quote e ogni ostacolo conta con
+  // l'altezza ridotta dh x lungh(dh); l'ombra vera (mappa d'ombra, bordi netti) resta solo dove l'ostacolo ridotto copre ancora la luce.
+  // Il confronto e' sfumato (+-15 % dell'angolo) cosi' la fine dell'ombra accorciata e' morbida e non a gradini.
+  const ACC = `uniform sampler2D hT; uniform vec2 hDim, hSun; uniform float hS, hU0, hV1, hUc, hVc, attM, exM, hTanE, hTop; varying vec3 vLoc;
+    float lunghM(float dh) { return clamp(1. - attM * log2(max(dh / exM, .5) / .5), .1, 1.); }
     float accorcia(sampler2D sm, vec2 size, float bias, float radius, vec4 sc) {
       float s = getShadow(sm, size, bias, radius, sc);
       if (attM <= 0. || s > .999) return s;
-      vec3 c = sc.xyz / sc.w; float occ = unpackRGBAToDepth(texture2D(sm, c.xy));
-      float d = max(c.z + bias - occ, 0.) * kD, cE = inversesqrt(1. + hTanE * hTanE), x = d * cE, hh = x * hTanE;
-      vec2 p = vec2(vLoc.x + hUc, hVc - vLoc.z) + hSun * (x + .15);
-      float H = max(texture(hT, vec2((p.x - hU0) / (hS * hDim.x), (hV1 - p.y) / (hS * hDim.y))).r * exM - vLoc.y, hh);
-      float L = clamp(1. - attM * log2(max(H / exM, .5) / .5), .1, 1.) * H;
-      return mix(1., s, 1. - smoothstep(L - .04, L + .04, hh));
+      vec2 p = vec2(vLoc.x + hUc, hVc - vLoc.z);
+      float h0 = vLoc.y + .08, best = 0., t = .25, top = hTop * exM - h0, lim = top * lunghM(top);
+      for (int i = 0; i < 140; i++) {
+        if (best > hTanE * 1.15 || lim < hTanE * .85 * t) break;
+        vec2 r = p + hSun * t, q = vec2((r.x - hU0) / (hS * hDim.x), (hV1 - r.y) / (hS * hDim.y));
+        if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) break;
+        float dh = texture(hT, q).r * exM - h0;
+        if (dh > 0.) best = max(best, dh * lunghM(dh) / t);
+        t += .07 + .022 * t;
+      }
+      return mix(1., s, smoothstep(.85, 1.15, best / max(hTanE, 1e-3)));
     }`;
   function correggi(m, normali = true) {
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, mU, { hT: U.tH, hDim: U.dim, hSun: U.sunH, hS: U.S, hU0: U.U0, hV1: U.V1, hUc: U.uc, hVc: U.vc, exM: mU.ex, hTanE: U.tanE });
+      Object.assign(sh.uniforms, mU, { hT: U.tH, hDim: U.dim, hSun: U.sunH, hS: U.S, hU0: U.U0, hV1: U.V1, hUc: U.uc, hVc: U.vc, exM: mU.ex, hTanE: U.tanE, hTop: U.zTop });
       sh.vertexShader = 'varying vec3 vLoc;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vLoc = transformed;');
       let f = sh.fragmentShader.replace('#include <lights_fragment_begin>', LFB).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>' + NL + '#ifdef USE_SHADOWMAP' + NL + ACC + NL + '#else' + NL + 'varying vec3 vLoc;' + NL + '#endif');
       // muri: la griglia a 5 cm li fa a gradini con facce oblique alternate (strisce); le facce ripide prendono la normale dell'asse
@@ -603,7 +619,7 @@ async function avvia() {
   function dimensiona() { const w = vista.clientWidth, h = vista.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', dimensiona); dimensiona();
   U.zLo.value = O.zmin; U.zHi.value = O.zmax;
-  intervallo(); $('tmodo').value = '2'; ultimoModo = 2; applicaTaglio(); etichette(); vProsp();
+  $('tmodo').value = '1'; ultimoModo = 1; intervallo(); $('taglio').value = $('taglio').max; applicaTaglio(); etichette(); vProsp();
   { const r = azimutAl(0); az = r.az; settore = r.start; lungh = r.len; } preparaOrizzonti(); aggiornaLuce();
   stato.remove(); await scegliMesh();
   window.__pdc = { piatto, dirL, scegliMesh, U, scene, cam, ctl, renderer, applicaTaglio, stato: () => ({ az, settore, lungh, tAnim, inMoto, zTop, lavori: lavori.length }), lavora };
