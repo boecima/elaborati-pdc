@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Modello 3D a luce radente</title>
-<link rel="stylesheet" href="stile.css?v=76312541">
+<link rel="stylesheet" href="stile.css?v=34b9b302">
 <style>
   body { overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
@@ -28,6 +28,10 @@
   #aiuto { font-size: 12px; color: var(--tenue); margin: 0; }
   #bussola { position: absolute; right: 12px; bottom: 12px; width: 150px; height: 150px; background: rgba(255,255,255,.92); border-radius: 50%; border: 1px solid var(--linea); }
   #play { font-weight: 600; min-width: 88px; }
+  .nascosto { display: none !important; }
+  #barraAz { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 240px; }
+  #barraAz input { flex: 1; min-width: 120px; }
+  #barraAz b { font-variant-numeric: tabular-nums; min-width: 92px; }
   @media (max-width: 760px) {
     #pannello { width: auto; right: 10px; max-height: 62%; }
     #pannello.chiuso > *:not(#chiudi) { display: none !important; }
@@ -36,6 +40,7 @@
     header { gap: 6px; padding: 6px 8px; }
     header h1 { font-size: 14px; flex-basis: 100%; }
     #titolo { display: none; }
+    #barraAz { flex-basis: 100%; order: 5; }
     header .btn, header button { padding: 4px 8px; font-size: 13px; }
   }
 </style>
@@ -46,7 +51,8 @@
   <header>
     <h1>Modello 3D &middot; luce radente che gira</h1>
     <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
-    <span class="sp"></span>
+    <label id="barraAz" title="Direzione da cui arriva la luce (azimut geografico, 0 = nord)"><span>Direzione della luce</span><input id="az" type="range" min="0" max="360" step="0.5" value="0"><b id="vaz"></b></label>
+    <button id="play">Pausa</button>
     <button id="foto" title="Salva un'immagine PNG della vista">Istantanea</button>
     <a class="btn" href="sezioni3d.html">Modello con sezioni</a>
     <a class="btn" href="index.html">Elenco dei file</a>
@@ -59,30 +65,29 @@
       <h2>Modello</h2>
       <label><span>Superficie</span><select id="modello"><option value="box" selected>edifici a box da ortofoto e punti, terreno a 5 cm</option><option value="alto">a piani dal rilievo a 5 cm: riseghe, parapetti, cornici</option><option value="leggero">a piani dal rilievo a 5 cm, leggera (telefoni)</option><option value="ric">ricostruita: pareti dritte, falde piane, volumi a box</option><option value="ril">dal rilievo (punti, com'&egrave;)</option></select></label>
       <h2>Luce</h2>
-      <label><span>Movimento</span><select id="moto"><option value="onda" selected>piatto che ondula, luce fissa</option><option value="giro">lampada che gira</option></select></label>
-      <div class="riga"><button id="play">Pausa</button><button id="ricomincia">Ricomincia</button></div>
-      <label class="perOnda"><span>Luce da</span><select id="lato"><option value="1" selected>destra (rispetto alla vista)</option><option value="-1">sinistra (rispetto alla vista)</option></select></label>
-      <label class="perOnda"><span>Inclinazione del piatto: <b id="vinc"></b></span><input id="inc" type="range" min="1" max="20" step="0.5" value="8"></label>
-      <label class="perOnda"><span>Durata di un giro dell'ondulazione: <b id="vper"></b></span><input id="per" type="range" min="2" max="30" step="0.5" value="6"></label>
-      <p id="aiuto" class="perOnda" style="margin-top:-4px">Il piatto si inclina e l'inclinazione gira in cerchio (non ruota su se stesso). Un clic sul modello ferma l'ondulazione; la vista la giri tu col mouse.</p>
-      <label class="perGiro"><span>Direzione della luce (azimut): <b id="vaz"></b></span><input id="az" type="range" min="0" max="360" step="0.5" value="0"></label>
+      <label class="nascosto"><span>Movimento</span><select id="moto"><option value="onda">piatto che ondula, luce fissa</option><option value="giro" selected>lampada che gira</option></select></label>
+      <div class="riga nascosto"><button id="ricomincia">Ricomincia</button></div>
+      <label class="perOnda nascosto"><span>Luce da</span><select id="lato"><option value="1" selected>destra (rispetto alla vista)</option><option value="-1">sinistra (rispetto alla vista)</option></select></label>
+      <label class="perOnda nascosto"><span>Inclinazione del piatto: <b id="vinc"></b></span><input id="inc" type="range" min="1" max="20" step="0.5" value="8"></label>
+      <label class="perOnda nascosto"><span>Durata di un giro dell'ondulazione: <b id="vper"></b></span><input id="per" type="range" min="2" max="30" step="0.5" value="6"></label>
+      <p id="aiuto" class="perOnda nascosto" style="margin-top:-4px">Il piatto si inclina e l'inclinazione gira in cerchio (non ruota su se stesso). Un clic sul modello ferma l'ondulazione; la vista la giri tu col mouse.</p>
       <label><span>Altezza della luce sull'orizzonte: <b id="vel"></b></span><input id="el" type="range" min="2" max="80" step="0.5" value="18"></label>
       <label><span>Distanza della lampada dal centro: <b id="vdist"></b></span><input id="dist" type="range" min="5" max="400" step="5" value="400"></label>
       <p id="aiuto" style="margin-top:-4px">Tutto a destra = infinita (raggi paralleli). Avvicinandola, la luce arriva a raggiera e le ombre si allungano allontanandosi dalla lampada. L'altezza della lampada &egrave; distanza &times; inclinazione, ma resta almeno 1 m sopra il punto pi&ugrave; alto del modello.</p>
-      <label class="perGiro"><span>Durata di un passaggio di 180&deg;: <b id="vvel"></b></span><input id="vel2" type="range" min="2" max="40" step="0.5" value="9"></label>
-      <label class="perGiro"><span>Percorso della lampada</span><select id="percorso"><option value="misto" selected>met&agrave; avanti e indietro, poi un giro completo</option><option value="meta">solo met&agrave; avanti e indietro</option><option value="cont">giro continuo di 360&deg;</option></select></label>
-      <label class="perMeta"><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
-      <label class="perMeta"><span>Poi la met&agrave; si sposta di</span><select id="passo"><option value="180" selected>180&deg; (l'altra met&agrave;)</option><option value="90">90&deg;</option><option value="45">45&deg;</option></select></label>
+      <label class="perGiro nascosto"><span>Durata di un passaggio di 180&deg;: <b id="vvel"></b></span><input id="vel2" type="range" min="2" max="40" step="0.5" value="9"></label>
+      <label class="perGiro nascosto"><span>Percorso della lampada</span><select id="percorso"><option value="misto" selected>met&agrave; avanti e indietro, poi un giro completo</option><option value="meta">solo met&agrave; avanti e indietro</option><option value="cont">giro continuo di 360&deg;</option></select></label>
+      <label class="perMeta nascosto"><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+      <label class="perMeta nascosto"><span>Poi la met&agrave; si sposta di</span><select id="passo"><option value="180" selected>180&deg; (l'altra met&agrave;)</option><option value="90">90&deg;</option><option value="45">45&deg;</option></select></label>
       <h2>Taglio in altezza</h2>
       <label><span>Tipo di taglio</span><select id="tmodo"><option value="2" selected>nessuno</option><option value="0">altezza massima sopra il terreno</option><option value="1">quota massima (rispetto a CS)</option></select></label>
       <label><span>Taglio a: <b id="vtaglio"></b></span><input id="taglio" type="range" min="0.2" max="32" step="0.1" value="32"></label>
       <p id="aiuto" style="margin-top:-4px">Tutto quello che supera il taglio viene appiattito alla quota del taglio: le ombre lunghe degli edifici alti non coprono pi&ugrave; i rilievi bassi (gradini, muretti, marciapiedi, scarpate).</p>
-      <h2>Resa</h2>
-      <label><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
-      <label><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.22"></label>
-      <label><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="0.2" max="4" step="0.1" value="0.8"></label>
-      <label class="soloGriglia"><span>Ombre degli oggetti alti pi&ugrave; corte: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
-      <p id="aiuto" class="soloGriglia" style="margin-top:-4px">Lunghezza dell'ombra rispetto a quella vera: 100 % per ostacoli alti fino a 0,5 m sopra il punto, poi cala col logaritmo dell'altezza (minimo 10 %). Le ombre restano piene ma quelle degli edifici non coprono pi&ugrave; tutto. A 0 tutte le ombre hanno la lunghezza vera.</p>
+      <h2>Ombre e vista</h2>
+      <label class="nascosto"><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
+      <label class="nascosto"><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.03"></label>
+      <label class="nascosto"><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="0.2" max="4" step="0.1" value="0.8"></label>
+      <label><span>Ombre degli oggetti alti pi&ugrave; corte: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
+      <p id="aiuto" style="margin-top:-4px">Lunghezza dell'ombra rispetto a quella vera: 100 % per ostacoli alti fino a 0,5 m sopra il punto, poi cala col logaritmo dell'altezza (minimo 10 %). Le ombre restano piene ma quelle degli edifici non coprono pi&ugrave; tutto. A 0 tutte le ombre hanno la lunghezza vera.</p>
       <label class="soloGriglia"><span>Dettaglio delle ombre</span><select id="dett"><option value="1" selected>20 cm (fine)</option><option value="2">40 cm (pi&ugrave; leggero)</option></select></label>
       <label><span>Colore</span><select id="colore"><option value="0" selected>grigio (gesso)</option><option value="2">per quota</option><option value="1">ortofoto (contiene anche gli alberi)</option></select></label>
       <label class="chk"><input id="ombre" type="checkbox" checked> Ombre portate <small id="calcolo" style="color:#b06000"></small></label>
@@ -94,7 +99,7 @@
     <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
   </div>
 </div>
-<script src="base.js?v=76312541"></script>
+<script src="base.js?v=34b9b302"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -103,6 +108,8 @@ const stato = $('stato');
 // telefoni e tablet: pannello chiuso e ombre a 40 cm (meno calcolo per la scheda grafica)
 const tocco = matchMedia('(pointer: coarse)').matches;
 if (tocco) { $('dett').value = '2'; }
+// valori fissi (comandi nascosti): sempre lampada che gira, altezze vere, luce diffusa 3 %, penombra 0,8 gradi (anche se il browser ricorda altri valori)
+$('moto').value = 'giro'; $('ex').value = '1'; $('amb').value = '0.03'; $('mor').value = '0.8';
 if (innerWidth <= 760) $('pannello').classList.add('chiuso');
 try { await avvia(); } catch (e) { console.error(e); stato.textContent = 'Errore: ' + e.message; PDC.mostraErrore(e.message + (e.stack ? '\n' + e.stack.split('\n').slice(0, 3).join('\n') : '')); }
 
@@ -159,7 +166,7 @@ async function avvia() {
     }
     tH.needsUpdate = true; U.zTop.value = zTop; mU.cutMode.value = modo; mU.zCut.value = h; quoteMesh();
   }
-  const mU = { zCut: { value: 1e4 }, cutMode: { value: 2 }, ex: { value: 1 }, rotP: { value: new THREE.Matrix3() } };
+  const mU = { zCut: { value: 1e4 }, cutMode: { value: 2 }, ex: { value: 1 }, rotP: { value: new THREE.Matrix3() }, attM: { value: .15 }, kD: { value: 899 } };
 
   stato.textContent = 'Caricamento dell\'ortofoto...';
   const orto = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([await PDC.decifra(indice.dati.ortofoto)], { type: 'image/jpeg' })));
@@ -170,7 +177,7 @@ async function avvia() {
     tH: { value: tH }, orto: { value: orto }, dim: { value: new THREE.Vector2(nu, nv) }, S: { value: S },
     U0: { value: U0 }, V0: { value: V0 }, U1: { value: U1 }, V1: { value: V1 }, uc: { value: uc }, vc: { value: vc },
     ex: { value: 1 }, zTop: { value: 0 }, sunH: { value: new THREE.Vector2(1, 0) }, sinE: { value: .3 }, tanE: { value: .3 }, cosE: { value: .95 },
-    amb: { value: .22 }, mor: { value: .8 * Math.PI / 180 }, elev: { value: .3 }, hz0: { value: null }, hz1: { value: null }, hz2: { value: null }, hz3: { value: null }, hz4: { value: null }, hz5: { value: null }, lampM: { value: new THREE.Vector3() }, vicino: { value: 0 }, colore: { value: 0 }, ombre: { value: 1 }, zLo: { value: -5 }, zHi: { value: 25 }
+    amb: { value: .03 }, mor: { value: .8 * Math.PI / 180 }, elev: { value: .3 }, hz0: { value: null }, hz1: { value: null }, hz2: { value: null }, hz3: { value: null }, hz4: { value: null }, hz5: { value: null }, lampM: { value: new THREE.Vector3() }, vicino: { value: 0 }, colore: { value: 0 }, ombre: { value: 1 }, zLo: { value: -5 }, zHi: { value: 25 }
   };
   const comune = /* glsl */`
     uniform highp sampler2D tH; uniform vec2 dim; uniform float S, U0, V0, U1, V1, uc, vc, ex;
@@ -238,16 +245,36 @@ async function avvia() {
   dirL.castShadow = ptL.castShadow = true; dirL.shadow.mapSize.set(tocco ? 2048 : 4096, tocco ? 2048 : 4096); dirL.shadow.bias = -0.0003; dirL.shadow.normalBias = 0.04;
   ptL.shadow.mapSize.set(tocco ? 512 : 1024, tocco ? 512 : 1024); ptL.shadow.bias = -0.002; ptL.shadow.camera.far = 1200;
   hemi.visible = dirL.visible = ptL.visible = false; scene.add(hemi, dirL, dirL.target, ptL);
-  function correggi(m) {
+  // ombre degli oggetti alti piu' corte (come nella griglia a 20 cm): dalla mappa d'ombra la distanza dell'ostacolo lungo il raggio,
+  // dalla griglia delle quote l'altezza dell'ostacolo sopra il punto (H); l'ombra resta fino a lungh(H) x H sopra il punto, cioe'
+  // lunghezza 100 % fino a 0,5 m, poi cala col logaritmo dell'altezza (minimo 10 %)
+  const NL = String.fromCharCode(10);
+  const LFB = THREE.ShaderChunk.lights_fragment_begin.split('getShadow( directionalShadowMap[ i ]').join('accorcia( directionalShadowMap[ i ]');
+  if (LFB === THREE.ShaderChunk.lights_fragment_begin) console.warn('accorciamento delle ombre non applicato');
+  const ACC = `uniform sampler2D hT; uniform vec2 hDim, hSun; uniform float hS, hU0, hV1, hUc, hVc, attM, kD, exM, hTanE; varying vec3 vLoc;
+    float accorcia(sampler2D sm, vec2 size, float bias, float radius, vec4 sc) {
+      float s = getShadow(sm, size, bias, radius, sc);
+      if (attM <= 0. || s > .999) return s;
+      vec3 c = sc.xyz / sc.w; float occ = unpackRGBAToDepth(texture2D(sm, c.xy));
+      float d = max(c.z + bias - occ, 0.) * kD, cE = inversesqrt(1. + hTanE * hTanE), x = d * cE, hh = x * hTanE;
+      vec2 p = vec2(vLoc.x + hUc, hVc - vLoc.z) + hSun * (x + .15);
+      float H = max(texture(hT, vec2((p.x - hU0) / (hS * hDim.x), (hV1 - p.y) / (hS * hDim.y))).r * exM - vLoc.y, hh);
+      float L = clamp(1. - attM * log2(max(H / exM, .5) / .5), .1, 1.) * H;
+      return mix(1., s, 1. - smoothstep(L - .04, L + .04, hh));
+    }`;
+  function correggi(m, normali = true) {
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, mU);
+      Object.assign(sh.uniforms, mU, { hT: U.tH, hDim: U.dim, hSun: U.sunH, hS: U.S, hU0: U.U0, hV1: U.V1, hUc: U.uc, hVc: U.vc, exM: mU.ex, hTanE: U.tanE });
+      sh.vertexShader = 'varying vec3 vLoc;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vLoc = transformed;');
+      let f = sh.fragmentShader.replace('#include <lights_fragment_begin>', LFB).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>' + NL + '#ifdef USE_SHADOWMAP' + NL + ACC + NL + '#else' + NL + 'varying vec3 vLoc;' + NL + '#endif');
       // muri: la griglia a 5 cm li fa a gradini con facce oblique alternate (strisce); le facce ripide prendono la normale dell'asse
       // dell'edificio piu' vicino (gli edifici sono allineati agli assi u, v)
-      sh.fragmentShader = 'uniform mat3 rotP;' + String.fromCharCode(10) + sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      if (normali) f = f.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         { vec3 nL = transpose(rotP) * (transpose(mat3(viewMatrix)) * normal);
           if (abs(nL.y) < .3) { vec2 h = nL.xz; h = abs(h.x) > abs(h.y) ? vec2(sign(h.x), 0.) : vec2(0., sign(h.y)); normal = normalize(mat3(viewMatrix) * (rotP * normalize(vec3(h.x, nL.y, h.y)))); } }`);
+      sh.fragmentShader = 'uniform mat3 rotP;' + NL + f;
     };
-    m.customProgramCacheKey = () => 'pdc-mesh'; return m;
+    m.customProgramCacheKey = () => 'pdc-mesh' + (normali ? 'n' : 'b'); return m;
   }
   const matM = { gesso: correggi(new THREE.MeshLambertMaterial({ color: 0xdedcd8, flatShading: true, side: THREE.DoubleSide })),
     quota: correggi(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })), foto: null };
@@ -287,7 +314,7 @@ async function avvia() {
   }
   // ---------- edifici a box vettoriali (pdc_box_modello.py): falde piane con i fori degli incassi, box, pareti verticali ----------
   let boxCorrente = null;
-  const matB = { gesso: new THREE.MeshLambertMaterial({ color: 0xdedcd8, side: THREE.DoubleSide }), quota: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), foto: null };
+  const matB = { gesso: correggi(new THREE.MeshLambertMaterial({ color: 0xdedcd8, side: THREE.DoubleSide }), false), quota: correggi(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), false), foto: null };
   async function caricaBox() {
     const J = JSON.parse(new TextDecoder().decode(await PDC.decifra(indice.dati.box)));
     const pos = [], tri = (a, b, c) => pos.push(...a, ...b, ...c);
@@ -343,7 +370,7 @@ async function avvia() {
     const c = +$('colore').value;
     if (c === 1 && !matM.foto) {
       const tx = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([await PDC.decifra(indice.dati.mesh_colore)], { type: 'image/jpeg' }))); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-      matM.foto = correggi(new THREE.MeshLambertMaterial({ map: tx, flatShading: true, side: THREE.DoubleSide })); matB.foto = new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide });
+      matM.foto = correggi(new THREE.MeshLambertMaterial({ map: tx, flatShading: true, side: THREE.DoubleSide })); matB.foto = correggi(new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide }), false);
     }
     const q = c === 1 ? 'foto' : c === 2 ? 'quota' : 'gesso'; meshCorrente.material = matM[q]; if (boxCorrente) boxCorrente.material = matB[q];
     dirL.castShadow = ptL.castShadow = $('ombre').checked; dirL.shadow.radius = ptL.shadow.radius = 1 + +$('mor').value * 1.2;
@@ -365,7 +392,7 @@ async function avvia() {
     if (inf) {
       const d = cam.position.distanceTo(ctl.target), R = Math.min(230, Math.max(18, d * .75)), c = ctl.target, sc = dirL.shadow.camera;
       dirL.target.position.copy(c); dirL.position.copy(c).addScaledVector(Lw, 420);
-      sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix();
+      sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix(); mU.kD.value = sc.far - sc.near;
     } else ptL.position.copy(p);
   }
 
@@ -542,7 +569,7 @@ async function avvia() {
   $('ex').oninput = () => { U.ex.value = mU.ex.value = +$('ex').value; etichette(); quoteMesh(); };
   $('amb').oninput = () => { U.amb.value = +$('amb').value; etichette(); aspettoMesh(); };
   $('mor').oninput = () => { U.mor.value = +$('mor').value * Math.PI / 180; etichette(); aspettoMesh(); };
-  $('att').oninput = () => { etichette(); ricalcolaDopo(); };
+  $('att').oninput = () => { mU.attM.value = +$('att').value; etichette(); if (!usaMesh()) ricalcolaDopo(); };
   $('dett').onchange = preparaOrizzonti;
   $('percorso').onchange = () => { tAnim = 0; partenza = az; etichette(); };
   $('colore').onchange = () => { U.colore.value = +$('colore').value; aspettoMesh(); };
