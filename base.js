@@ -25,6 +25,7 @@ const PDC = (() => {
   }
   // Mostra la richiesta di password (se serve) e restituisce l'indice dei file
   async function accesso() {
+    if (indice) return indice;          // gia' entrato in questa pagina: non ricalcola la chiave
     if (!window.isSecureContext || !crypto.subtle) throw new Error('Serve una connessione https');
     const salvata = sessionStorage.getItem('pdc');
     if (salvata && await prova(salvata)) return indice;
