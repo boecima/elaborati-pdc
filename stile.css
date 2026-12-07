@@ -1,0 +1,16 @@
+:root { --bg: #f4f2ee; --carta: #fff; --testo: #1d1d1b; --tenue: #6b6860; --linea: #d9d5cc; --accento: #b3261e; --blu: #0050b0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--testo); background: var(--bg); }
+button, .btn { font: inherit; padding: 7px 12px; border: 1px solid var(--linea); background: var(--carta); color: var(--testo); border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+button:hover, .btn:hover { border-color: #9a968c; }
+button.primario, .btn.primario { background: var(--accento); border-color: var(--accento); color: #fff; font-weight: 600; }
+button.attivo { background: #1d1d1b; color: #fff; border-color: #1d1d1b; }
+button:disabled { opacity: .5; cursor: default; }
+.pdc-velo { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 100; padding: 16px; }
+.pdc-accesso { background: var(--carta); border: 1px solid var(--linea); border-radius: 10px; padding: 28px; width: min(380px, 100%); display: grid; gap: 12px; }
+.pdc-accesso h1 { font-size: 19px; margin: 0; }
+.pdc-accesso p { margin: 0; color: var(--tenue); }
+.pdc-accesso input { font: inherit; padding: 10px; border: 1px solid var(--linea); border-radius: 6px; }
+.pdc-accesso button { background: var(--accento); border-color: var(--accento); color: #fff; font-weight: 600; padding: 10px; }
+.pdc-err { min-height: 1.3em; color: var(--accento); font-size: 14px; }

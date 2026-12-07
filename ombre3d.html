@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- (c) 2026 Studio Arch. Nicola Franco - Tutti i diritti riservati. Strumento riservato ai destinatari autorizzati: vietati la copia, la modifica e il riuso, anche parziali, senza consenso scritto. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Modello 3D a luce radente</title>
+<link rel="stylesheet" href="stile.css?v=a3cbab2a">
+<style>
+  body { overflow: hidden; }
+  #app { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--carta); border-bottom: 1px solid var(--linea); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  header .sp { flex: 1; }
+  #vista { position: relative; min-height: 0; background: #2b2f33; }
+  #vista canvas { display: block; }
+  #pannello { position: absolute; top: 10px; left: 10px; width: 290px; max-height: calc(100% - 20px); overflow: auto; background: rgba(255,255,255,.95); border: 1px solid var(--linea); border-radius: 8px; padding: 12px; display: grid; gap: 9px; }
+  #pannello h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 0; color: var(--tenue); }
+  #pannello label { display: grid; gap: 3px; font-size: 13px; }
+  #pannello label span b { font-variant-numeric: tabular-nums; }
+  #pannello input[type=range] { width: 100%; }
+  #pannello select { font: inherit; font-size: 13px; padding: 3px; }
+  .riga { display: flex; gap: 6px; flex-wrap: wrap; }
+  .riga button { padding: 5px 9px; font-size: 13px; }
+  .chk { display: flex !important; align-items: center; gap: 7px; }
+  #chiudi { display: none; }
+  #stato { position: absolute; inset: 0; display: grid; place-items: center; background: #2b2f33; color: #ddd; font-size: 15px; z-index: 5; }
+  #aiuto { font-size: 12px; color: var(--tenue); margin: 0; }
+  #bussola { position: absolute; right: 12px; bottom: 12px; width: 150px; height: 150px; background: rgba(255,255,255,.92); border-radius: 50%; border: 1px solid var(--linea); }
+  #play { font-weight: 600; min-width: 88px; }
+  .nascosto { display: none !important; }
+  #barre { flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
+  #barre label { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0; }
+  #barre span { min-width: 132px; }
+  #barre input { flex: 1; min-width: 120px; }
+  #barre b { font-variant-numeric: tabular-nums; min-width: 92px; }
+  @media (max-width: 760px) {
+    #pannello { width: auto; right: 10px; max-height: 62%; }
+    #pannello.chiuso > *:not(#chiudi) { display: none !important; }
+    #chiudi { display: block; }
+    #bussola { width: 110px; height: 110px; }
+    header { gap: 6px; padding: 6px 8px; }
+    header h1 { font-size: 14px; flex-basis: 100%; }
+    #titolo { display: none; }
+    #barre { flex-basis: 100%; order: 5; }
+    #barre span { min-width: 0; font-size: 12px; }
+    #barre b { min-width: 0; font-size: 12px; }
+    #barre input { min-width: 60px; }
+    header .btn, header button { padding: 4px 8px; font-size: 13px; }
+  }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Modello 3D &middot; luce radente che gira</h1>
+    <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
+    <div id="barre">
+    <label id="barraAz" title="Direzione da cui arriva la luce (azimut geografico, 0 = nord)"><span>Direzione della luce</span><input id="az" type="range" min="0" max="360" step="0.5" value="0"><b id="vaz"></b></label>
+    <label id="barraTaglio" title="Quota massima rispetto a CS = 0,00: tutto quello che sta sopra viene appiattito alla quota del taglio"><span>Taglio in quota (CS)</span><input id="taglio" type="range" min="0.2" max="32" step="0.05" value="2"><b id="vtaglio"></b></label>
+    </div>
+    <button id="play">Pausa</button>
+    <button id="foto" title="Salva un'immagine PNG della vista">Istantanea</button>
+    <a class="btn" href="sezioni3d.html">Modello con sezioni</a>
+    <a class="btn" href="index.html">Elenco dei file</a>
+    <button id="esci">Esci</button>
+  </header>
+  <div id="vista">
+    <div style="position:absolute;top:6px;right:8px;z-index:4;pointer-events:none;background:rgba(29,29,27,.62);color:#fff;font-size:11px;line-height:1.3;padding:3px 9px;border-radius:10px;max-width:70%;text-align:right">&copy; 2026 Studio Arch. Nicola Franco &ndash; strumento riservato, vietata la copia</div>
+    <div id="stato">Caricamento del modello...</div>
+    <div id="pannello">
+      <button id="chiudi">Comandi</button>
+      <h2>Modello</h2>
+      <label><span>Superficie</span><select id="modello"><option value="box" selected>edifici a box da ortofoto e punti, terreno a 5 cm</option><option value="alto">a piani dal rilievo a 5 cm: riseghe, parapetti, cornici</option><option value="leggero">a piani dal rilievo a 5 cm, leggera (telefoni)</option><option value="ric">ricostruita: pareti dritte, falde piane, volumi a box</option><option value="ril">dal rilievo (punti, com'&egrave;)</option></select></label>
+      <h2>Luce</h2>
+      <label class="nascosto"><span>Movimento</span><select id="moto"><option value="onda">piatto che ondula, luce fissa</option><option value="giro" selected>lampada che gira</option></select></label>
+      <div class="riga nascosto"><button id="ricomincia">Ricomincia</button></div>
+      <label class="perOnda nascosto"><span>Luce da</span><select id="lato"><option value="1" selected>destra (rispetto alla vista)</option><option value="-1">sinistra (rispetto alla vista)</option></select></label>
+      <label class="perOnda nascosto"><span>Inclinazione del piatto: <b id="vinc"></b></span><input id="inc" type="range" min="1" max="20" step="0.5" value="8"></label>
+      <label class="perOnda nascosto"><span>Durata di un giro dell'ondulazione: <b id="vper"></b></span><input id="per" type="range" min="2" max="30" step="0.5" value="6"></label>
+      <p id="aiuto" class="perOnda nascosto" style="margin-top:-4px">Il piatto si inclina e l'inclinazione gira in cerchio (non ruota su se stesso). Un clic sul modello ferma l'ondulazione; la vista la giri tu col mouse.</p>
+      <label><span>Altezza della luce sull'orizzonte: <b id="vel"></b></span><input id="el" type="range" min="2" max="80" step="0.5" value="18"></label>
+      <label><span>Distanza della lampada dal centro: <b id="vdist"></b></span><input id="dist" type="range" min="5" max="400" step="5" value="400"></label>
+      <p id="aiuto" style="margin-top:-4px">Tutto a destra = infinita (raggi paralleli). Avvicinandola, la luce arriva a raggiera e le ombre si allungano allontanandosi dalla lampada. L'altezza della lampada &egrave; distanza &times; inclinazione, ma resta almeno 1 m sopra il punto pi&ugrave; alto del modello.</p>
+      <label class="perGiro nascosto"><span>Durata di un passaggio di 180&deg;: <b id="vvel"></b></span><input id="vel2" type="range" min="2" max="40" step="0.5" value="9"></label>
+      <label class="perGiro nascosto"><span>Percorso della lampada</span><select id="percorso"><option value="misto" selected>met&agrave; avanti e indietro, poi un giro completo</option><option value="meta">solo met&agrave; avanti e indietro</option><option value="cont">giro continuo di 360&deg;</option></select></label>
+      <label class="perMeta nascosto"><span>Andate e ritorni per ogni met&agrave;</span><select id="giri"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+      <label class="perMeta nascosto"><span>Poi la met&agrave; si sposta di</span><select id="passo"><option value="180" selected>180&deg; (l'altra met&agrave;)</option><option value="90">90&deg;</option><option value="45">45&deg;</option></select></label>
+      <h2 class="nascosto">Taglio in altezza</h2>
+      <label class="nascosto"><span>Tipo di taglio</span><select id="tmodo"><option value="2">nessuno</option><option value="0">altezza massima sopra il terreno</option><option value="1" selected>quota massima (rispetto a CS)</option></select></label>
+      <p id="aiuto" class="nascosto" style="margin-top:-4px">Tutto quello che supera il taglio viene appiattito alla quota del taglio: le ombre lunghe degli edifici alti non coprono pi&ugrave; i rilievi bassi (gradini, muretti, marciapiedi, scarpate).</p>
+      <h2>Ombre e vista</h2>
+      <label class="nascosto"><span>Esagerazione delle altezze: <b id="vex"></b></span><input id="ex" type="range" min="1" max="6" step="0.1" value="1"></label>
+      <label class="nascosto"><span>Luce diffusa: <b id="vamb"></b></span><input id="amb" type="range" min="0" max="0.7" step="0.01" value="0.03"></label>
+      <label class="nascosto"><span>Bordo delle ombre: <b id="vmor"></b></span><input id="mor" type="range" min="0.2" max="4" step="0.1" value="0.8"></label>
+      <label><span>Ombre degli oggetti alti pi&ugrave; corte: <b id="vatt"></b></span><input id="att" type="range" min="0" max="0.3" step="0.01" value="0.15"></label>
+      <p id="aiuto" style="margin-top:-4px">Lunghezza dell'ombra rispetto a quella vera: 100 % per ostacoli alti fino a 0,5 m sopra il punto, poi cala col logaritmo dell'altezza (minimo 10 %). Le ombre restano piene ma quelle degli edifici non coprono pi&ugrave; tutto. A 0 tutte le ombre hanno la lunghezza vera.</p>
+      <label class="soloGriglia"><span>Dettaglio delle ombre</span><select id="dett"><option value="1" selected>20 cm (fine)</option><option value="2">40 cm (pi&ugrave; leggero)</option></select></label>
+      <label><span>Colore</span><select id="colore"><option value="0" selected>grigio (gesso)</option><option value="2">per quota</option><option value="1">ortofoto (contiene anche gli alberi)</option></select></label>
+      <label class="chk"><input id="ombre" type="checkbox" checked> Ombre portate <small id="calcolo" style="color:#b06000"></small></label>
+      <label class="chk"><input id="sole" type="checkbox" checked> Mostra la lampada e il semicerchio</label>
+      <div class="riga"><button id="alto">Dall'alto</button><button id="prosp">Prospettica</button></div>
+      <p id="aiuto" class="soloMesh">Superficie <b>a piani</b> ricostruita dal rilievo originale (51 milioni di punti) su una griglia a 5 cm e semplificata tenendo gli spigoli: le parti piane sono pochi triangoli grandi, riseghe, parapetti, cornici e lucernari restano. Senza alberi n&eacute; piante basse (sotto le chiome il terreno). Le ombre sono calcolate in tempo reale dalla scheda grafica; avvicinando la vista diventano pi&ugrave; fini. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+      <p id="aiuto" class="soloGriglia">Superficie a 20 cm <b>senza alberi n&eacute; piante basse</b>: fuori dagli edifici la quota minima dei punti non vegetali (toglie passamani, pali e fili), sotto le chiome e nelle aree verdi il terreno spianato dai cespugli, sugli edifici la copertura ripulita. Le ombre si calcolano una sola volta per 24 direzioni (all'apertura e quando cambiano il taglio o l'accorciamento): poi la lampada gira senza ricalcoli. Trascina per ruotare, rotella per lo zoom, tasto destro per spostare.</p>
+    </div>
+    <canvas id="bussola" width="300" height="300" title="Nord in alto: punto giallo = lampada, arco = met&agrave; percorsa"></canvas>
+  </div>
+</div>
+<script src="base.js?v=a3cbab2a"></script>
+<script type="module">
+// (c) 2026 Studio Arch. Nicola Franco - Tutti i diritti riservati. Strumento riservato ai destinatari autorizzati: vietati la copia, la modifica e il riuso, anche parziali, senza consenso scritto.
+try { const i = await PDC.accesso(); await import(URL.createObjectURL(new Blob([await PDC.decifra(i.dati.cod_ombre)], { type: 'text/javascript' }))); }
+catch (e) { PDC.mostraErrore(e.message); }
+</script>
+</body>
+</html>

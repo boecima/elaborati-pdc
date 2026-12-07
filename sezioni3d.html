@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- (c) 2026 Studio Arch. Nicola Franco - Tutti i diritti riservati. Strumento riservato ai destinatari autorizzati: vietati la copia, la modifica e il riuso, anche parziali, senza consenso scritto. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Modello 3D - taglio e sezioni</title>
+<link rel="stylesheet" href="stile.css?v=a3cbab2a">
+<style>
+  body { overflow: hidden; }
+  #app { display: grid; grid-template-rows: auto 1fr 36vh; height: 100dvh; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--carta); border-bottom: 1px solid var(--linea); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  header .sp { flex: 1; }
+  #vista { position: relative; min-height: 0; background: #e9eef2; }
+  #vista canvas { display: block; }
+  #pannello { position: absolute; top: 10px; left: 10px; width: 292px; max-height: calc(100% - 20px); overflow: auto; background: rgba(255,255,255,.95); border: 1px solid var(--linea); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+  #pannello h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin: 0; color: var(--tenue); }
+  #pannello label { display: grid; gap: 3px; font-size: 13px; }
+  #pannello label span b { font-variant-numeric: tabular-nums; }
+  #pannello input[type=range] { width: 100%; }
+  .riga { display: flex; gap: 6px; flex-wrap: wrap; }
+  .riga button { padding: 5px 9px; font-size: 13px; }
+  .chk { display: flex !important; grid-template-columns: none; align-items: center; gap: 7px; }
+  #chiudi { display: none; }
+  #sezione { position: relative; background: var(--carta); border-top: 2px solid #1d1d1b; min-height: 0; }
+  #sezione canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #barra { position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; }
+  #barra button { padding: 4px 9px; font-size: 13px; }
+  #lettura { position: absolute; left: 10px; bottom: 6px; font-size: 12.5px; background: rgba(255,255,255,.9); padding: 2px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #stato { position: absolute; inset: 0; display: grid; place-items: center; background: #e9eef2; font-size: 15px; color: var(--tenue); z-index: 5; }
+  #aiuto { font-size: 12px; color: var(--tenue); margin: 0; }
+  #misure { font-size: 12.5px; font-variant-numeric: tabular-nums; display: grid; gap: 3px; }
+  #misure div { background: #fff7d6; border-radius: 4px; padding: 3px 6px; }
+  #misure .agg { color: #0050b0; }
+  @media (max-width: 760px) {
+    #app { grid-template-rows: auto 1fr 40vh; }
+    #pannello { width: auto; right: 10px; max-height: 62%; }
+    #pannello.chiuso > *:not(#chiudi) { display: none !important; }
+    #chiudi { display: block; }
+    header { gap: 6px; padding: 6px 8px; }
+    header h1 { font-size: 14px; flex-basis: 100%; }
+    #titolo { display: none; }
+    header .btn, header button { padding: 4px 8px; font-size: 13px; }
+  }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Modello 3D &middot; piano di taglio e sezione</h1>
+    <span id="titolo" style="color:var(--tenue);font-size:13px"></span>
+    <span class="sp"></span>
+    <button id="foto" title="Salva un'immagine PNG della vista 3D, con le misure">Istantanea</button>
+    <a class="btn" href="index.html">Elenco dei file</a>
+    <button id="esci">Esci</button>
+  </header>
+  <div id="vista">
+    <div style="position:absolute;top:6px;right:8px;z-index:4;pointer-events:none;background:rgba(29,29,27,.62);color:#fff;font-size:11px;line-height:1.3;padding:3px 9px;border-radius:10px;max-width:70%;text-align:right">&copy; 2026 Studio Arch. Nicola Franco &ndash; strumento riservato, vietata la copia</div>
+    <div id="stato">Caricamento del modello...</div>
+    <div id="pannello">
+      <button id="chiudi">Comandi</button>
+      <h2>Piano di taglio</h2>
+      <label><span>Posizione: <b id="vpos"></b></span><input id="pos" type="range" min="-170" max="170" step="0.25" value="0"></label>
+      <label><span>Rotazione: <b id="vrot"></b></span><input id="rot" type="range" min="0" max="180" step="0.5" value="90"></label>
+      <div class="riga"><button id="par">Lungo gli edifici</button><button id="perp">Trasversale</button><button id="inv">Inverti lato</button></div>
+      <h2>Sezioni delle tavole</h2>
+      <div class="riga" id="preset"></div>
+      <h2>Sezione libera</h2>
+      <div class="riga"><button id="dueclic">Traccia con due clic sul modello</button></div>
+      <h2>Misure</h2>
+      <div class="riga"><button id="misura">Misura con due clic</button><button id="cancmis">Cancella misure</button></div>
+      <div id="misure"></div>
+      <h2>Vista</h2>
+      <label class="chk"><input id="taglia" type="checkbox" checked> Taglia il modello</label>
+      <label class="chk"><input id="aper" type="checkbox" checked> Finestre e portoni <small style="color:var(--tenue)">(blu rilevati, arancio presunti)</small></label>
+      <label class="chk"><input id="veg" type="checkbox" checked> Vegetazione</label>
+      <label class="chk"><input id="orto" type="checkbox" checked> Ortofoto sulle superfici</label>
+      <label class="chk"><input id="sigle" type="checkbox" checked> Sigle degli edifici</label>
+      <div class="riga"><button id="alto">Dall'alto</button><button id="fronte">Di fronte al taglio</button></div>
+      <p id="aiuto">Trascina per ruotare, rotella per lo zoom, tasto destro per spostare. Misure: due clic sul modello; vicino agli spigoli dei muri e delle aperture il punto si aggancia. Quote relative al caposaldo CS = 0,00. Interni non rilevati; sotto edifici e alberi il terreno e' interpolato.</p>
+    </div>
+  </div>
+  <div id="sezione">
+    <canvas id="c2d"></canvas>
+    <div id="barra">
+      <button id="esag">Altezze &times;1</button><button id="png">PNG</button><button id="csv">CSV</button><button id="dxf">DXF</button>
+    </div>
+    <div id="lettura"></div>
+  </div>
+</div>
+<script src="base.js?v=a3cbab2a"></script>
+<script type="module">
+// (c) 2026 Studio Arch. Nicola Franco - Tutti i diritti riservati. Strumento riservato ai destinatari autorizzati: vietati la copia, la modifica e il riuso, anche parziali, senza consenso scritto.
+try { const i = await PDC.accesso(); await import(URL.createObjectURL(new Blob([await PDC.decifra(i.dati.cod_sezioni)], { type: 'text/javascript' }))); }
+catch (e) { PDC.mostraErrore(e.message); }
+</script>
+</body>
+</html>
