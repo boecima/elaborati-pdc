@@ -2,11 +2,11 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
 <title>Papa in piazza</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
+  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: #000; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
   canvas { display: block; width: 100%; height: 100%; }
   #hud { position: fixed; top: 12px; left: 14px; font-size: 18px; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; line-height: 1.5; }
   #hud b { font-size: 22px; }
@@ -23,6 +23,23 @@
   #overlay h1 { margin: 0 0 8px; font-size: 32px; }
   #overlay p { margin: 8px 0; font-size: 17px; }
   #overlay .keys { color: #bbb; font-size: 15px; }
+  /* comandi a tocco (cellulare e tablet): compaiono solo se si entra toccando lo schermo */
+  #tocco { display: none; }
+  @media (pointer: coarse) { #tocco { display: block; } #tasti { display: none; } }
+  .tc { position: fixed; display: none; border-radius: 50%; pointer-events: none; }
+  body.tocco.gioca .tc { display: block; }
+  #leva { left: 26px; bottom: 26px; width: 120px; height: 120px; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.45); }
+  #pomo { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #pomo.corre { background: rgba(255,210,63,.85); }
+  #fuoco, #pausa { pointer-events: auto; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.6); color: #fff; font-weight: 700; text-align: center; text-shadow: 0 1px 3px #000; }
+  #fuoco { right: 26px; bottom: 34px; width: 92px; height: 92px; line-height: 92px; font-size: 16px; }
+  #fuoco.giu { background: rgba(255,210,63,.45); }
+  #pausa { right: 12px; top: 12px; width: 46px; height: 46px; line-height: 46px; font-size: 15px; }
+  @media (max-width: 760px), (max-height: 480px) {
+    #hud { font-size: 13px; right: 66px; } #hud b { font-size: 15px; }
+    #banner { font-size: 22px; }
+    #overlay .box { padding: 14px 16px; margin: 0 10px; } #overlay h1 { font-size: 24px; } #overlay p { font-size: 14px; } #overlay .keys { font-size: 13px; }
+  }
 </style>
 </head>
 <body>
@@ -31,10 +48,14 @@
 <div id="cross"></div>
 <div id="flash"></div>
 <div id="banner"></div>
+<div id="leva" class="tc"><div id="pomo"></div></div>
+<div id="fuoco" class="tc">SPARA</div>
+<div id="pausa" class="tc">II</div>
 <div id="overlay"><div class="box">
   <h1>Papa in piazza</h1>
   <p id="msg">Caricamento della piazza…</p>
-  <p class="keys">WASD o frecce: cammina · Shift: corri · Mouse: guarda · Clic: spara · Esc: pausa</p>
+  <p class="keys" id="tocco">Dal cellulare: il pollice sinistro cammina (spingi a fondo per correre) · trascina a destra per guardare · tocco rapido oppure tasto SPARA per sparare (tenuto premuto spara a raffica)</p>
+  <p class="keys" id="tasti">WASD o frecce: cammina · Shift: corri · Mouse: guarda · Clic: spara · Esc: pausa</p>
   <p class="keys">La papamobile regge finché non la colpisci 3 volte in 2 secondi. Poi esplode: escono 2 cardinali, da ogni cardinale 2 vescovi, da ogni vescovo 2 preti velocissimi.</p>
 </div></div>
 
@@ -333,10 +354,15 @@ function setPlaying(on) {
   playing = on;
   overlay.style.display = playing ? 'none' : 'flex';
   if (playing && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-  if (!playing && ready) msg.textContent = 'In pausa — clicca per continuare';
+  if (!playing && ready) msg.textContent = 'In pausa — ' + (touchMode ? 'tocca' : 'clicca') + ' per continuare';
+  document.body.classList.toggle('gioca', playing);
+  if (!playing) lasciaTocchi();
 }
 overlay.addEventListener('click', async () => {
   if (!ready) return;
+  if (performance.now() - lastTouch < 1200) {       // si entra toccando lo schermo: comandi a tocco, niente blocco del mouse
+    touchMode = true; noLock = true; document.body.classList.add('tocco'); setPlaying(true); return;
+  }
   try { await canvas.requestPointerLock(); } catch (e) { noLock = true; setPlaying(true); }
 });
 document.addEventListener('pointerlockchange', () => { if (!noLock) setPlaying(document.pointerLockElement === canvas); });
@@ -348,12 +374,72 @@ document.addEventListener('mousemove', e => {
 });
 canvas.addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(); });
 
+// ---- comandi a tocco: meta' sinistra dello schermo = leva per camminare, meta' destra = sguardo, tasto SPARA
+const leva = $('leva'), pomo = $('pomo'), fuoco = $('fuoco');
+const joy = { id: null, x0: 0, y0: 0, f: 0, s: 0, run: false };
+const looks = new Map();           // dita che girano lo sguardo (anche quello sul tasto SPARA)
+let lastTouch = 0, touchMode = false, fireHeld = false;
+const R_LEVA = 55;
+function mollaLeva() {
+  joy.id = null; joy.f = joy.s = 0; joy.run = false;
+  leva.style.left = ''; leva.style.top = ''; leva.style.bottom = ''; pomo.style.transform = ''; pomo.classList.remove('corre');
+}
+function lasciaTocchi() { mollaLeva(); looks.clear(); fireHeld = false; fuoco.classList.remove('giu'); }
+addEventListener('touchstart', e => {
+  lastTouch = performance.now();
+  if (!playing) return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.target.id === 'pausa') { setPlaying(false); return; }
+    const spara = t.target.id === 'fuoco';
+    if (!spara && joy.id === null && t.clientX < innerWidth / 2) {
+      joy.id = t.identifier; joy.x0 = t.clientX; joy.y0 = t.clientY;
+      leva.style.left = (t.clientX - 60) + 'px'; leva.style.top = (t.clientY - 60) + 'px'; leva.style.bottom = 'auto';
+    } else {
+      looks.set(t.identifier, { x: t.clientX, y: t.clientY, t0: performance.now(), mosso: 0, spara });
+      if (spara) { fireHeld = true; fuoco.classList.add('giu'); }
+    }
+  }
+}, { passive: false });
+addEventListener('touchmove', e => {
+  if (!playing) return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) {
+      let dx = (t.clientX - joy.x0) / R_LEVA, dy = (t.clientY - joy.y0) / R_LEVA;
+      const m = Math.hypot(dx, dy);
+      if (m > 1) { dx /= m; dy /= m; }
+      const fermo = m < 0.2;
+      joy.s = fermo ? 0 : dx; joy.f = fermo ? 0 : -dy; joy.run = m > 0.9;
+      pomo.style.transform = 'translate(' + (dx * R_LEVA) + 'px,' + (dy * R_LEVA) + 'px)'; pomo.classList.toggle('corre', joy.run);
+    } else {
+      const l = looks.get(t.identifier); if (!l) continue;
+      const dx = t.clientX - l.x, dy = t.clientY - l.y;
+      l.x = t.clientX; l.y = t.clientY; l.mosso += Math.abs(dx) + Math.abs(dy);
+      player.yaw -= dx * 0.25;
+      player.pitch = Math.max(-85, Math.min(85, player.pitch - dy * 0.25));
+    }
+  }
+}, { passive: false });
+function fineTocco(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) { mollaLeva(); continue; }
+    const l = looks.get(t.identifier); if (!l) continue;
+    looks.delete(t.identifier);
+    if (l.spara) { fireHeld = false; fuoco.classList.remove('giu'); }
+    else if (playing && e.type === 'touchend' && l.mosso < 12 && performance.now() - l.t0 < 300) shoot();   // tocco rapido = un colpo
+  }
+}
+addEventListener('touchend', fineTocco);
+addEventListener('touchcancel', fineTocco);
+
 function movePlayer(dt) {
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (playing && fireHeld) shoot();
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.f;
+  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.s;
   if (f || s) {
     const yr = player.yaw / 57.2958, len = Math.hypot(f, s);
-    const sp = (keys.ShiftLeft || keys.ShiftRight ? 5.5 : 3) * dt / len;
+    const sp = (keys.ShiftLeft || keys.ShiftRight || joy.run ? 5.5 : 3) * dt / len;
     const dx = (-Math.sin(yr) * f + Math.cos(yr) * s) * sp, dz = (-Math.cos(yr) * f - Math.sin(yr) * s) * sp;
     const stuck = !canWalk(player.x, player.z);                   // se parti dentro un ostacolo puoi uscirne
     const pad = 0.3;
@@ -511,7 +597,7 @@ async function main() {
   window.__gioco = { player, priests, camera, canWalk, groundAt, hit, shoot, step, movePlayer, score: () => score };
   ready = true;
   nextWave();
-  msg.textContent = 'Clicca per giocare';
+  msg.textContent = matchMedia('(pointer: coarse)').matches ? 'Tocca per giocare' : 'Clicca per giocare';
 }
 
 main().catch(err => { console.error(err); msg.textContent = 'Errore nel caricamento: ' + err.message; });
