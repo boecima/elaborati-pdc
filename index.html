@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Elaborati per permesso di costruire</title>
-<link rel="stylesheet" href="stile.css?v=a505848b">
+<link rel="stylesheet" href="stile.css?v=9a151f96">
 <style>
   main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; }
   header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -56,7 +56,7 @@
 </main>
 <div id="ante"><div class="capo"><b id="anome"></b><button id="apdf">Apri il PDF</button><button id="ascarica">Scarica</button><button id="achiudi">Chiudi</button></div><div class="corpo" id="acorpo"></div></div>
 <div id="avviso"></div>
-<script src="base.js?v=a505848b"></script>
+<script src="base.js?v=9a151f96"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id), avv = t => { const a = $('avviso'); a.textContent = t || ''; a.style.display = t ? 'block' : 'none'; };
@@ -68,6 +68,10 @@
   for (const l of indice.link || []) {          // collegamenti esterni (es. splat su SuperSplat)
     const d = document.createElement('div'); d.className = 'lancio'; const x = document.createElement('div'), h2 = document.createElement('h2'), p = document.createElement('p'), a = document.createElement('a');
     h2.textContent = l.titolo; p.textContent = l.descr || ''; a.textContent = l.testo || 'Apri'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; x.append(h2, p); d.append(x, a); $('link').appendChild(d);
+    if (l.piccolo) {          // rimando scritto in piccolissimo sotto il riquadro
+      const s = document.createElement('p'), k = document.createElement('a'); s.style.cssText = 'margin:-22px 6px 20px;text-align:right;font-size:9px;line-height:1';
+      k.textContent = l.piccolo.testo; k.href = l.piccolo.url; k.target = '_blank'; k.rel = 'noopener'; k.style.cssText = 'color:var(--tenue);text-decoration:none;opacity:.7'; s.appendChild(k); $('link').appendChild(s);
+    }
   }
   // Vista 3D semplice del modello a masse (file OBJ: solo vertici e triangoli, Z in alto). Si ruota col mouse o col dito.
   let chiudi3d = null;

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Papa in piazza</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: fixed; top: 12px; left: 14px; font-size: 18px; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; line-height: 1.5; }
+  #hud b { font-size: 22px; }
+  #hud .shield { color: #ffd23f; font-weight: 700; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px #000; }
+  #cross::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #cross::after { left: 0; top: 10px; width: 22px; height: 2px; }
+  #cross.hit::before, #cross.hit::after { background: #ffd23f; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #banner { position: fixed; left: 0; right: 0; top: 22%; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 6px #000; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); cursor: pointer; }
+  #overlay .box { text-align: center; max-width: 560px; padding: 24px 32px; background: rgba(20,20,24,.9); border-radius: 12px; }
+  #overlay h1 { margin: 0 0 8px; font-size: 32px; }
+  #overlay p { margin: 8px 0; font-size: 17px; }
+  #overlay .keys { color: #bbb; font-size: 15px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="cross"></div>
+<div id="flash"></div>
+<div id="banner"></div>
+<div id="overlay"><div class="box">
+  <h1>Papa in piazza</h1>
+  <p id="msg">Caricamento della piazza…</p>
+  <p class="keys">WASD o frecce: cammina · Shift: corri · Mouse: guarda · Clic: spara · Esc: pausa</p>
+  <p class="keys">La papamobile regge finché non la colpisci 3 volte in 2 secondi. Poi esplode: escono 2 cardinali, da ogni cardinale 2 vescovi, da ogni vescovo 2 preti velocissimi.</p>
+</div></div>
+
+<script type="module">
+import * as pc from 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.3/build/playcanvas.mjs';
+
+// ---- Scena pubblicata su SuperSplat (cambia qui l'id per usare un'altra scena) ----
+const BASE = 'https://d28zzqy0iyovbz.cloudfront.net/7f75860b/v1/';
+
+// ---- Regole del gioco ----
+// H = altezza in metri, speed = andatura in m/s, sfere = zone colpibili [altezza, avanti, raggio] in unità del modello
+const KINDS = [
+  { nome: 'Papa',      plurale: 'Papi',      H: 1.15, speed: 1.5, punti: 100, spazio: 1.1, sfere: [[0.45, 0.45, 0.5], [0.8, -0.3, 0.6]] },
+  { nome: 'Cardinale', plurale: 'Cardinali', H: 0.85, speed: 1.0, punti: 30,  spazio: 0.5, sfere: [[0.3, 0, 0.32], [0.72, 0, 0.22]] },
+  { nome: 'Vescovo',   plurale: 'Vescovi',   H: 0.62, speed: 1.4, punti: 20,  spazio: 0.4, sfere: [[0.3, 0, 0.34], [0.72, 0, 0.24]] },
+  { nome: 'Prete',     plurale: 'Preti',     H: 0.42, speed: 0.9, punti: 10,  spazio: 0.3, sfere: [[0.3, 0, 0.38], [0.72, 0, 0.28]] },
+];
+const SHIELD_HITS = 3;             // colpi necessari sulla papamobile…
+const SHIELD_TIME = 2;             // …entro questi secondi
+const SPRINT = 6;                  // velocità dei preti quando scattano (m/s)
+const EYE = 1.65;                  // altezza occhi del giocatore
+const CELL = 0.25, HALF = 40, N = Math.round(2 * HALF / CELL);
+
+const $ = id => document.getElementById(id);
+const msg = $('msg'), overlay = $('overlay'), hud = $('hud'), cross = $('cross'), banner = $('banner'), flash = $('flash');
+
+// ---------------------------------------------------------------- motore
+const canvas = $('c');
+const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: false } });
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+app.setCanvasResolution(pc.RESOLUTION_AUTO);
+window.addEventListener('resize', () => app.resizeCanvas());
+app.scene.ambientLight = new pc.Color(0.75, 0.75, 0.75);
+app.start();
+
+const camera = new pc.Entity('camera');
+camera.addComponent('camera', { fov: 75, nearClip: 0.05, farClip: 500, clearColor: new pc.Color(0, 0, 0) });
+app.root.addChild(camera);
+
+const sun = new pc.Entity('sole');
+sun.addComponent('light', { type: 'directional', intensity: 1.1, castShadows: false });
+sun.setLocalEulerAngles(50, 30, 0);
+app.root.addChild(sun);
+
+// ---------------------------------------------------------------- dati della piazza
+const getJson = async name => { const r = await fetch(BASE + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r.json(); };
+
+async function loadPixels(name) {
+  const blob = await (await fetch(BASE + name)).blob();
+  const bmp = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const cv = new OffscreenCanvas(bmp.width, bmp.height);
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  return ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+}
+
+// Posizioni dei punti della nuvola: servono per trovare pavimento e muri.
+async function loadCenters(meta) {
+  const [lo, hi] = await Promise.all(meta.means.files.map(loadPixels));
+  const n = meta.count, mins = meta.means.mins, maxs = meta.means.maxs;
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const q = (hi[i * 4 + k] << 8) | lo[i * 4 + k];
+      const v = mins[k] + (maxs[k] - mins[k]) * (q / 65535);
+      out[i * 3 + k] = Math.sign(v) * (Math.exp(Math.abs(v)) - 1);
+    }
+  }
+  return out;
+}
+
+const cellOf = v => Math.floor((v + HALF) / CELL);
+const floorSum = new Float32Array(N * N), floorCnt = new Uint16Array(N * N), wallCnt = new Uint16Array(N * N);
+const floorY = new Float32Array(N * N), walk = new Uint8Array(N * N);
+let floor0 = 0;
+
+function buildMap(P, start) {
+  const n = P.length / 3;
+  // 1) quota del pavimento vicino al punto di partenza: lo strato più denso sotto gli occhi
+  const bins = new Uint32Array(120), y0 = start.y - 5;
+  for (let i = 0; i < n; i++) {
+    const dx = P[i * 3] - start.x, dz = P[i * 3 + 2] - start.z;
+    if (dx * dx + dz * dz > 36) continue;
+    const b = Math.floor((P[i * 3 + 1] - y0) / 0.05);
+    if (b >= 0 && b < 90) bins[b]++;           // solo sotto la quota di partenza
+  }
+  let best = 0;
+  for (let b = 1; b < 90; b++) if (bins[b] > bins[best]) best = b;
+  floor0 = y0 + (best + 0.5) * 0.05;
+
+  // 2) quota del pavimento cella per cella
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    const cx = cellOf(x), cz = cellOf(z);
+    if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue;
+    if (y > floor0 - 1 && y < floor0 + 0.45) { floorSum[cz * N + cx] += y; floorCnt[cz * N + cx]++; }
+  }
+  for (let c = 0; c < N * N; c++) floorY[c] = floorCnt[c] ? floorSum[c] / floorCnt[c] : floor0;
+
+  // 3) ostacoli: punti tra 0,6 e 1,8 m sopra il pavimento
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    const cx = cellOf(x), cz = cellOf(z);
+    if (cx < 0 || cz < 0 || cx >= N || cz >= N) continue;
+    const f = floorY[cz * N + cx];
+    if (y > f + 0.6 && y < f + 1.8 && wallCnt[cz * N + cx] < 65535) wallCnt[cz * N + cx]++;
+  }
+  for (let c = 0; c < N * N; c++) walk[c] = (floorCnt[c] >= 3 && wallCnt[c] < 10) ? 1 : 0;
+}
+
+const canWalk = (x, z) => { const cx = cellOf(x), cz = cellOf(z); return cx >= 0 && cz >= 0 && cx < N && cz < N && walk[cz * N + cx] === 1; };
+const isWall = (x, z) => { const cx = cellOf(x), cz = cellOf(z); return cx >= 0 && cz >= 0 && cx < N && cz < N && wallCnt[cz * N + cx] >= 10; };
+const groundAt = (x, z) => { const cx = cellOf(x), cz = cellOf(z); return (cx >= 0 && cz >= 0 && cx < N && cz < N) ? floorY[cz * N + cx] : floor0; };
+// spazio libero tutto intorno (per non far nascere nessuno dentro un muro)
+const roomy = (x, z, r) => { for (let a = 0; a < 8; a++) if (!canWalk(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false; return canWalk(x, z); };
+
+// ---------------------------------------------------------------- personaggi
+const mat = (r, g, b) => { const m = new pc.StandardMaterial(); m.diffuse = new pc.Color(r, g, b); m.update(); return m; };
+const M = {
+  nero: mat(0.07, 0.07, 0.08), pelle: mat(0.95, 0.74, 0.6), bianco: mat(1, 1, 1), oro: mat(0.95, 0.75, 0.15),
+  rosso: mat(0.8, 0.05, 0.08), viola: mat(0.5, 0.12, 0.6), grigio: mat(0.35, 0.36, 0.4), vetro: mat(0.2, 0.3, 0.42),
+  spia: mat(0.3, 0.3, 0.3), spiaOn: mat(1, 0.15, 0.1),
+};
+
+function part(parent, type, material, pos, scale, rot) {
+  const e = new pc.Entity();
+  e.addComponent('render', { type, material, castShadows: false });
+  e.setLocalPosition(...pos); e.setLocalScale(...scale);
+  if (rot) e.setLocalEulerAngles(...rot);
+  parent.addChild(e);
+  return e;
+}
+
+// figura alta 1: tonaca, testa, colletto, croce e copricapo secondo il grado
+function makeFigure(parent, gen) {
+  const body = new pc.Entity(); parent.addChild(body);
+  const tonaca = [M.bianco, M.rosso, M.viola, M.nero][gen];
+  part(body, 'cone', tonaca, [0, 0.31, 0], [0.5, 0.62, 0.5]);
+  part(body, 'sphere', M.pelle, [0, 0.69, 0], [0.26, 0.26, 0.26]);
+  part(body, 'box', gen === 0 ? M.oro : M.bianco, [0, 0.555, 0.05], [0.1, 0.04, 0.03]);     // colletto
+  part(body, 'box', M.oro, [0, 0.38, 0.105], [0.022, 0.12, 0.012]);                          // croce
+  part(body, 'box', M.oro, [0, 0.4, 0.105], [0.07, 0.022, 0.012]);
+  part(body, 'sphere', M.nero, [0.05, 0.71, 0.115], [0.035, 0.035, 0.035]);                  // occhi
+  part(body, 'sphere', M.nero, [-0.05, 0.71, 0.115], [0.035, 0.035, 0.035]);
+  if (gen === 0) {                                   // Papa: mitra bianca e oro
+    part(body, 'cone', M.bianco, [0, 0.93, 0], [0.24, 0.3, 0.13]);
+    part(body, 'cylinder', M.oro, [0, 0.81, 0], [0.25, 0.04, 0.25]);
+  } else if (gen === 1) {                            // Cardinale: cappello rosso a falda larga
+    part(body, 'cylinder', M.rosso, [0, 0.8, 0], [0.46, 0.02, 0.46]);
+    part(body, 'cylinder', M.rosso, [0, 0.84, 0], [0.21, 0.08, 0.21]);
+  } else if (gen === 2) {                            // Vescovo: zucchetto viola
+    part(body, 'sphere', M.viola, [0, 0.79, 0], [0.21, 0.1, 0.21]);
+  } else {                                           // Prete: cappello nero
+    part(body, 'cylinder', M.nero, [0, 0.8, 0], [0.4, 0.02, 0.4]);
+    part(body, 'cylinder', M.nero, [0, 0.84, 0], [0.21, 0.08, 0.21]);
+  }
+  return body;
+}
+
+// papamobile: pianale, cabina, quattro ruote, tettoia su quattro montanti e il Papa in piedi dietro
+function makePopemobile(root) {
+  const car = new pc.Entity(); root.addChild(car);
+  part(car, 'box', M.bianco, [0, 0.3, 0], [0.8, 0.26, 1.7]);
+  part(car, 'box', M.bianco, [0, 0.56, 0.5], [0.76, 0.3, 0.55]);
+  part(car, 'box', M.vetro, [0, 0.58, 0.78], [0.66, 0.2, 0.02]);            // parabrezza
+  part(car, 'box', M.oro, [0, 0.3, 0.86], [0.5, 0.06, 0.02]);               // fregio davanti
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    part(car, 'cylinder', M.nero, [sx * 0.42, 0.17, sz * 0.55], [0.34, 0.12, 0.34], [0, 0, 90]);
+    part(car, 'box', M.grigio, [sx * 0.33, 0.87, -0.3 + sz * 0.42], [0.04, 0.88, 0.04]);   // montanti
+  }
+  part(car, 'box', M.bianco, [0, 1.33, -0.3], [0.78, 0.05, 0.98]);          // tettoia
+  part(car, 'box', M.oro, [0, 1.37, -0.3], [0.5, 0.03, 0.6]);
+  const papa = new pc.Entity(); car.addChild(papa);
+  papa.setLocalPosition(0, 0.43, -0.3); papa.setLocalScale(0.85, 0.85, 0.85);
+  makeFigure(papa, 0);
+  const spie = [];                                                          // tre spie: i colpi andati a segno
+  for (let i = 0; i < SHIELD_HITS; i++) spie.push(part(car, 'sphere', M.spia, [(i - 1) * 0.2, 1.52, -0.3], [0.13, 0.13, 0.13]));
+  root.spie = spie;
+  return car;
+}
+
+function makeCharacter(gen) {
+  const root = new pc.Entity(KINDS[gen].nome);
+  root.body = gen === 0 ? makePopemobile(root) : makeFigure(root, gen);
+  return root;
+}
+
+const priests = [], puffs = [];
+let clock = 0;
+
+function addPriest(x, z, gen, heading) {
+  const k = KINDS[gen], e = makeCharacter(gen);
+  e.setLocalScale(k.H, k.H, k.H);
+  app.root.addChild(e);
+  const p = { e, x, z, gen, k, H: k.H, heading, show: heading, speed: k.speed * (0.9 + Math.random() * 0.25), t: Math.random() * 10,
+    turn: 1 + Math.random() * 3, hop: 0, hits: [], sprint: 0, rest: 1 + Math.random() * 2 };
+  priests.push(p);
+  return p;
+}
+
+function spawnWave(count) {
+  let placed = 0, tries = 0;
+  while (placed < count && tries++ < 6000) {
+    const a = Math.random() * 6.283, d = 4 + Math.random() * 8;
+    const x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d;
+    if (!roomy(x, z, KINDS[0].spazio)) continue;
+    addPriest(x, z, 0, Math.random() * 6.283);
+    placed++;
+  }
+  return placed;
+}
+
+function updatePriest(p, dt) {
+  p.t += dt; p.turn -= dt;
+  let speed = p.speed;
+  if (p.gen === 3) {                                  // i preti corrono a scatti
+    if (p.sprint > 0) { p.sprint -= dt; speed = SPRINT; if (p.sprint <= 0) p.rest = 0.8 + Math.random() * 2; }
+    else { p.rest -= dt; if (p.rest <= 0) { p.sprint = 0.5 + Math.random() * 0.9; p.heading += (Math.random() - 0.5) * 2; } }
+  }
+  const dx = p.x - player.x, dz = p.z - player.z, dist = Math.hypot(dx, dz);
+  if (p.gen > 0 && dist < 2.5 && p.turn < 0.6) { p.heading = Math.atan2(dx, dz) + (Math.random() - 0.5); p.turn = 0.8; }   // scappa
+  if (p.turn <= 0) { p.heading += (Math.random() - 0.5) * (p.gen === 0 ? 1.4 : 2.4); p.turn = 1 + Math.random() * 3; }
+  const nx = p.x + Math.sin(p.heading) * speed * dt, nz = p.z + Math.cos(p.heading) * speed * dt;
+  const ahead = p.k.spazio + 0.1;
+  if (canWalk(p.x + Math.sin(p.heading) * ahead, p.z + Math.cos(p.heading) * ahead) && canWalk(nx, nz)) { p.x = nx; p.z = nz; }
+  else { p.heading += 1.6 + Math.random() * 3; p.turn = 0.5 + Math.random(); }
+  // la figura gira con dolcezza verso la direzione di marcia
+  let diff = (p.heading - p.show) % 6.2832; if (diff > 3.1416) diff -= 6.2832; if (diff < -3.1416) diff += 6.2832;
+  p.show += diff * Math.min(1, dt * (p.gen === 0 ? 4 : 10));
+  if (p.hop > 0) p.hop = Math.max(0, p.hop - dt * 2.5);
+  const pace = p.sprint > 0 ? 22 : 9;
+  const bob = p.gen === 0 ? 0 : Math.abs(Math.sin(p.t * pace)) * 0.05 * p.H;
+  p.y = groundAt(p.x, p.z) + bob + Math.sin(p.hop * Math.PI) * 0.5;
+  p.e.setLocalPosition(p.x, p.y, p.z);
+  p.e.setLocalEulerAngles(0, p.show * 57.2958, 0);
+  if (p.gen === 0) {
+    while (p.hits.length && clock - p.hits[0] > SHIELD_TIME) p.hits.shift();      // i colpi vecchi non contano più
+    p.e.spie.forEach((s, i) => { s.render.meshInstances[0].material = i < p.hits.length ? M.spiaOn : M.spia; });
+    const shake = p.hits.length ? Math.sin(p.t * 60) * 1.5 * p.hits.length : 0;
+    p.e.body.setLocalEulerAngles(0, 0, shake);
+  } else {
+    p.e.body.setLocalEulerAngles(0, 0, Math.sin(p.t * pace) * 7);                 // dondolio
+  }
+}
+
+function puff(x, y, z, size, count, mats) {
+  for (let i = 0; i < count; i++) {
+    const e = new pc.Entity();
+    e.addComponent('render', { type: 'sphere', material: mats[i % mats.length], castShadows: false });
+    app.root.addChild(e);
+    const a = Math.random() * 6.283, s = (1 + Math.random() * 2) * (0.6 + size);
+    puffs.push({ e, x, y, z, vx: Math.cos(a) * s, vy: 1 + Math.random() * 2.5 * (0.6 + size), vz: Math.sin(a) * s, life: 0.6, size: size * (0.12 + Math.random() * 0.12) });
+  }
+}
+
+function updatePuffs(dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i];
+    q.life -= dt;
+    if (q.life <= 0) { q.e.destroy(); puffs.splice(i, 1); continue; }
+    q.vy -= 6 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+    const s = q.size * (q.life / 0.6);
+    q.e.setLocalPosition(q.x, q.y, q.z); q.e.setLocalScale(s, s, s);
+  }
+}
+
+// ---------------------------------------------------------------- suoni
+let audio;
+function beep(freq, to, dur, type = 'square', vol = 0.15) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+function boom() {
+  if (!audio) return;
+  const len = audio.sampleRate * 0.8, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = audio.createBufferSource(), lp = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.value = 0.6;
+  src.connect(lp).connect(g).connect(audio.destination); src.start();
+  beep(120, 30, 0.6, 'sine', 0.4);
+}
+
+// ---------------------------------------------------------------- giocatore
+const player = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0 };
+const keys = {};
+let playing = false, ready = false, score = 0, wave = 0, cooldown = 0;
+
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+let noLock = false;                // dove il blocco del mouse non è permesso si gioca lo stesso
+function setPlaying(on) {
+  playing = on;
+  overlay.style.display = playing ? 'none' : 'flex';
+  if (playing && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (!playing && ready) msg.textContent = 'In pausa — clicca per continuare';
+}
+overlay.addEventListener('click', async () => {
+  if (!ready) return;
+  try { await canvas.requestPointerLock(); } catch (e) { noLock = true; setPlaying(true); }
+});
+document.addEventListener('pointerlockchange', () => { if (!noLock) setPlaying(document.pointerLockElement === canvas); });
+addEventListener('keydown', e => { if (noLock && e.code === 'Escape') setPlaying(false); });
+document.addEventListener('mousemove', e => {
+  if (!playing) return;
+  player.yaw -= e.movementX * 0.12;
+  player.pitch = Math.max(-85, Math.min(85, player.pitch - e.movementY * 0.12));
+});
+canvas.addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(); });
+
+function movePlayer(dt) {
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (f || s) {
+    const yr = player.yaw / 57.2958, len = Math.hypot(f, s);
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 5.5 : 3) * dt / len;
+    const dx = (-Math.sin(yr) * f + Math.cos(yr) * s) * sp, dz = (-Math.cos(yr) * f - Math.sin(yr) * s) * sp;
+    const stuck = !canWalk(player.x, player.z);                   // se parti dentro un ostacolo puoi uscirne
+    const pad = 0.3;
+    if (stuck || canWalk(player.x + dx + Math.sign(dx) * pad, player.z)) player.x += dx;
+    if (stuck || canWalk(player.x, player.z + dz + Math.sign(dz) * pad)) player.z += dz;
+  }
+  const target = groundAt(player.x, player.z) + EYE;
+  player.y += (target - player.y) * Math.min(1, dt * 8);
+  camera.setLocalPosition(player.x, player.y, player.z);
+  camera.setLocalEulerAngles(player.pitch, player.yaw, 0);
+}
+
+// distanza a cui il raggio colpisce la sfera, oppure -1
+function raySphere(o, d, cx, cy, cz, r) {
+  const ox = cx - o.x, oy = cy - o.y, oz = cz - o.z;
+  const t = ox * d.x + oy * d.y + oz * d.z;
+  if (t < 0) return -1;
+  const d2 = ox * ox + oy * oy + oz * oz - t * t;
+  return d2 <= r * r ? t : -1;
+}
+
+function shoot() {
+  if (cooldown > 0) return;
+  cooldown = 0.15;
+  beep(900, 120, 0.12, 'sawtooth', 0.12);
+  const o = camera.getPosition(), d = camera.forward;
+  let best = null, bestT = 1e9;
+  for (const p of priests) {
+    const y = p.e.getLocalPosition().y, sh = Math.sin(p.show), ch = Math.cos(p.show);
+    for (const [ly, lz, r] of p.k.sfere) {
+      const t = raySphere(o, d, p.x + sh * lz * p.H, y + ly * p.H, p.z + ch * lz * p.H, r * p.H + 0.03);
+      if (t >= 0 && t < bestT) { bestT = t; best = p; }
+    }
+  }
+  if (!best) return;
+  // un muro in mezzo ferma il colpo
+  for (let t = 0.5; t < bestT - 0.8; t += 0.15) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+    if (isWall(x, z) && y < groundAt(x, z) + 2.2) return;
+  }
+  hit(best);
+}
+
+function hit(p) {
+  const y = p.e.getLocalPosition().y;
+  cross.classList.add('hit'); setTimeout(() => cross.classList.remove('hit'), 120);
+  if (p.gen === 0) {                                  // papamobile: servono 3 colpi ravvicinati
+    p.hits.push(clock);
+    while (p.hits.length && clock - p.hits[0] > SHIELD_TIME) p.hits.shift();
+    if (p.hits.length < SHIELD_HITS) {
+      puff(p.x, y + p.H * 0.8, p.z, 0.4, 4, [M.grigio, M.bianco]);
+      beep(1400, 700, 0.1, 'triangle', 0.2);
+      return;
+    }
+    puff(p.x, y + p.H * 0.6, p.z, 1.6, 28, [M.oro, M.bianco, M.spiaOn, M.grigio]);
+    boom();
+    flash.style.opacity = 0.7; setTimeout(() => { flash.style.opacity = 0; }, 90);
+  } else {
+    puff(p.x, y + p.H * 0.5, p.z, p.H, 9, [M.bianco, M.oro, [M.rosso, M.rosso, M.viola, M.nero][p.gen]]);
+    beep(300 + p.gen * 250, 900 + p.gen * 400, 0.15, 'square', 0.14);
+  }
+  p.e.destroy();
+  priests.splice(priests.indexOf(p), 1);
+  score += p.k.punti;
+  if (p.gen < KINDS.length - 1) {
+    for (const side of [-1, 1]) {
+      const h = p.heading + side * 1.5708;
+      let x = p.x + Math.sin(h) * 0.25, z = p.z + Math.cos(h) * 0.25;
+      if (!canWalk(x, z)) { x = p.x; z = p.z; }
+      addPriest(x, z, p.gen + 1, h).hop = 1;
+    }
+  }
+}
+
+function showBanner(text, ms = 2200) {
+  banner.textContent = text; banner.style.opacity = 1;
+  setTimeout(() => { banner.style.opacity = 0; }, ms);
+}
+
+function nextWave() {
+  wave++;
+  const placed = spawnWave(wave);                    // un Papa in più a ogni ondata
+  showBanner(placed ? (wave === 1 ? 'Arriva il Papa!' : 'Ondata ' + wave + ': ' + placed + ' Papi') : 'Nessuno spazio libero per la papamobile');
+}
+
+function drawHud() {
+  const n = [0, 0, 0, 0]; let shield = 0;
+  for (const p of priests) { n[p.gen]++; if (p.gen === 0) shield = Math.max(shield, p.hits.length); }
+  hud.innerHTML = KINDS.map((k, i) => k.plurale + ': <b>' + n[i] + '</b>').join(' · ') +
+    '<br>Punti: <b>' + score + '</b> · Ondata ' + wave +
+    (shield ? '<br><span class="shield">Papamobile colpita ' + shield + '/' + SHIELD_HITS + ' — continua!</span>' : '');
+}
+
+let waveTimer = -1;
+function step(dt) {
+  clock += dt;
+  cooldown -= dt;
+  for (const p of priests) updatePriest(p, dt);
+  updatePuffs(dt);
+  if (priests.length === 0 && waveTimer < 0) {
+    waveTimer = 2.5; showBanner('Piazza liberata!');
+    beep(523, 523, 0.18, 'triangle'); setTimeout(() => beep(659, 659, 0.18, 'triangle'), 180); setTimeout(() => beep(784, 784, 0.35, 'triangle'), 360);
+  }
+  if (waveTimer >= 0) { waveTimer -= dt; if (waveTimer < 0) nextWave(); }
+  drawHud();
+}
+
+app.on('update', dt => {
+  dt = Math.min(dt, 0.05);
+  if (!ready) return;
+  movePlayer(playing ? dt : 0);
+  if (playing) step(dt);
+});
+
+// ---------------------------------------------------------------- avvio
+async function main() {
+  const [meta, settings, voxel] = await Promise.all([getJson('meta.json'), getJson('settings.json').catch(() => null), getJson('scene.voxel.json').catch(() => null)]);
+
+  const asset = new pc.Asset('piazza', 'gsplat', { url: BASE + 'meta.json', filename: 'meta.json' });
+  app.assets.add(asset);
+  const splatLoaded = new Promise((res, rej) => { asset.ready(res); asset.once('error', e => rej(new Error('scena: ' + e))); });
+  app.assets.load(asset);
+
+  const P = await loadCenters(meta);
+
+  // La nuvola è salvata capovolta rispetto alla vista? Lo capisco confrontandola con la griglia voxel.
+  let flip = false;
+  if (voxel) {
+    const mn = voxel.gridBounds.min, mx = voxel.gridBounds.max;
+    let a = 0, b = 0;
+    for (let i = 0; i < P.length; i += 30) {
+      const x = P[i], y = P[i + 1], z = P[i + 2];
+      if (z < mn[2] || z > mx[2]) continue;
+      if (x > mn[0] && x < mx[0] && y > mn[1] && y < mx[1]) a++;
+      if (-x > mn[0] && -x < mx[0] && -y > mn[1] && -y < mx[1]) b++;
+    }
+    flip = b > a * 1.05;
+  }
+  if (flip) for (let i = 0; i < P.length; i += 3) { P[i] = -P[i]; P[i + 1] = -P[i + 1]; }
+
+  const cam0 = settings?.cameras?.[0]?.initial;
+  const start = cam0 ? { x: cam0.position[0], y: cam0.position[1], z: cam0.position[2] } : { x: 0, y: 2, z: 0 };
+  buildMap(P, start);
+
+  player.x = start.x; player.z = start.z; player.y = groundAt(start.x, start.z) + EYE;
+  if (cam0) player.yaw = Math.atan2(-(cam0.target[0] - start.x), -(cam0.target[2] - start.z)) * 57.2958;
+
+  await splatLoaded;
+  const piazza = new pc.Entity('piazza');
+  piazza.addComponent('gsplat', { asset });
+  if (flip) piazza.setLocalEulerAngles(0, 0, 180);
+  app.root.addChild(piazza);
+
+  // appiglio per le prove dalla console
+  window.__gioco = { player, priests, camera, canWalk, groundAt, hit, shoot, step, movePlayer, score: () => score };
+  ready = true;
+  nextWave();
+  msg.textContent = 'Clicca per giocare';
+}
+
+main().catch(err => { console.error(err); msg.textContent = 'Errore nel caricamento: ' + err.message; });
+</script>
+</body>
+</html>
