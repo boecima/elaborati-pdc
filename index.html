@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Elaborati per permesso di costruire</title>
-<link rel="stylesheet" href="stile.css?v=a3cbab2a">
+<link rel="stylesheet" href="stile.css?v=f8b1139e">
 <style>
   main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; }
   header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -15,7 +15,13 @@
   .lancio { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; background: #1d1d1b; color: #fff; border-radius: 10px; padding: 18px 20px; margin-bottom: 26px; }
   .lancio h2 { margin: 0 0 4px; font-size: 18px; } .lancio p { margin: 0; color: #cfcbc2; }
   .lancio a { background: var(--accento); color: #fff; padding: 11px 18px; border-radius: 7px; text-decoration: none; font-weight: 600; white-space: nowrap; }
-  h2.gr { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); margin: 26px 0 10px; border-bottom: 1px solid var(--linea); padding-bottom: 6px; }
+  details.cart { background: var(--carta); border: 1px solid var(--linea); border-radius: 9px; margin: 0 0 10px; }
+  details.cart > summary { cursor: pointer; padding: 13px 16px; font-weight: 600; font-size: 15.5px; display: flex; align-items: center; gap: 4px; list-style: none; }
+  details.cart > summary::-webkit-details-marker { display: none; }
+  details.cart > summary::before { content: '\25B8'; color: var(--tenue); width: 12px; } details.cart[open] > summary::before { content: '\25BE'; }
+  details.cart > summary span { margin-left: auto; font-weight: 400; font-size: 13px; color: var(--tenue); white-space: nowrap; }
+  details.cart[open] > summary { border-bottom: 1px solid var(--linea); } details.cart > .griglia { padding: 14px; background: var(--bg); border-radius: 0 0 9px 9px; }
+  h2.gr { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); margin: 26px 0 10px; }
   .griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
   .scheda { background: var(--carta); border: 1px solid var(--linea); border-radius: 9px; overflow: hidden; display: grid; grid-template-rows: 150px 1fr auto; }
   .scheda .mini { background: #ebe8e1 center/contain no-repeat; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; cursor: zoom-in; padding: 0; display: grid; place-items: center; color: var(--tenue); font-size: 13px; }
@@ -38,11 +44,13 @@
   <p class="sotto" id="intro"></p>
   <div class="lancio"><div><h2>Modello 3D con piano di taglio e sezione</h2><p>Sposta e ruota il piano di taglio sul modello, leggi la sezione in tempo reale ed esportala in PNG, CSV o DXF.</p></div><a href="sezioni3d.html">Apri lo strumento 3D</a></div>
   <div class="lancio"><div><h2>Modello 3D a luce radente, senza alberi</h2><p>Una lampada gira attorno al rilievo (avanti e indietro su ogni met&agrave;) e le ombre fanno risaltare gradini, muretti e scarpate. Taglio in altezza per non far coprire i rilievi bassi dalle ombre degli edifici.</p></div><a href="ombre3d.html">Apri la luce radente</a></div>
+  <div id="link"></div>
+  <h2 class="gr">File per tipologia &ndash; un clic sulla cartella per aprirla</h2>
   <div id="elenco"></div>
 </main>
 <div id="ante"><div class="capo"><b id="anome"></b><button id="apdf">Apri il PDF</button><button id="ascarica">Scarica</button><button id="achiudi">Chiudi</button></div><div class="corpo" id="acorpo"></div></div>
 <div id="avviso"></div>
-<script src="base.js?v=a3cbab2a"></script>
+<script src="base.js?v=f8b1139e"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id), avv = t => { const a = $('avviso'); a.textContent = t || ''; a.style.display = t ? 'block' : 'none'; };
@@ -51,6 +59,10 @@
   document.querySelector('main').hidden = false; $('esci').onclick = PDC.esci; $('intro').textContent = indice.intro;
   async function scarica(v) { try { avv('Preparazione di ' + v.nome + '...'); PDC.salva(await PDC.blob(v, 'file', p => avv(v.nome + ': ' + Math.round(p * 100) + ' %')), v.nome); } catch (e) { alert('Errore: ' + e.message); } avv(); }
   $('tutto').onclick = () => scarica(indice.zip);
+  for (const l of indice.link || []) {          // collegamenti esterni (es. splat su SuperSplat)
+    const d = document.createElement('div'); d.className = 'lancio'; const x = document.createElement('div'), h2 = document.createElement('h2'), p = document.createElement('p'), a = document.createElement('a');
+    h2.textContent = l.titolo; p.textContent = l.descr || ''; a.textContent = l.testo || 'Apri'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; x.append(h2, p); d.append(x, a); $('link').appendChild(d);
+  }
   let aperta = null;
   async function anteprima(v) {
     aperta = v; $('anome').textContent = v.nome + ' - ' + v.descr; $('apdf').style.display = v.mime === 'application/pdf' ? '' : 'none'; const c = $('acorpo'); c.textContent = 'Caricamento...'; c.style.color = '#fff'; $('ante').classList.add('aperta');
@@ -65,7 +77,8 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('ante').classList.remove('aperta'); });
   const oss = new IntersectionObserver(es => es.forEach(async e => { if (!e.isIntersecting) return; oss.unobserve(e.target); const v = e.target._v; if (!v.mini) return; try { e.target.style.backgroundImage = 'url(' + URL.createObjectURL(await PDC.blob(v, 'mini')) + ')'; e.target.textContent = ''; } catch (x) {} }), { rootMargin: '300px' });
   for (const g of indice.gruppi) {
-    const h = document.createElement('h2'); h.className = 'gr'; h.textContent = g.titolo; const gr = document.createElement('div'); gr.className = 'griglia';
+    const h = document.createElement('details'); h.className = 'cart'; const so = document.createElement('summary'); so.textContent = g.titolo; const nf = document.createElement('span');
+    nf.textContent = g.file.length + ' file · ' + dim(g.file.reduce((s, v) => s + v.dim, 0)); so.appendChild(nf); const gr = document.createElement('div'); gr.className = 'griglia'; h.appendChild(so);
     for (const v of g.file) {
       const s = document.createElement('article'); s.className = 'scheda';
       const m = document.createElement('button'); m.className = 'mini'; m._v = v; m.textContent = v.mini ? '' : v.nome.split('.').pop().toUpperCase(); m.setAttribute('aria-label', 'Anteprima di ' + v.nome); m.onclick = () => anteprima(v); oss.observe(m);
@@ -73,7 +86,7 @@
       const a = document.createElement('div'); a.className = 'az'; const b1 = document.createElement('button'); b1.textContent = 'Anteprima'; b1.onclick = () => anteprima(v); const b2 = document.createElement('button'); b2.textContent = 'Scarica'; b2.onclick = () => scarica(v); const sp = document.createElement('span'); sp.textContent = dim(v.dim); a.append(b1, b2, sp);
       s.append(m, t, a); gr.appendChild(s);
     }
-    $('elenco').append(h, gr);
+    h.appendChild(gr); $('elenco').appendChild(h);
   }
 })();
 </script>
